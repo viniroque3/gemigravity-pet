@@ -255,10 +255,10 @@
       color: #fff;
     }
 
-    /* Native macOS Topic Picker Card (2 most recent topics) */
+    /* Native macOS Topic Picker Card (shown right above command bar on pet click) */
     #topic-picker {
       position: absolute;
-      bottom: var(--ui-bottom);
+      bottom: calc(var(--ui-bottom) + 48px);
       left: 50%;
       transform: translateX(-50%) translateY(8px) scale(0.95);
       width: calc(100% - 16px);
@@ -277,10 +277,20 @@
       z-index: 25;
     }
 
+    body.cmd-open #topic-picker,
     #topic-picker.visible {
       opacity: 1;
       pointer-events: auto;
       transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    body.cmd-open.has-attach #topic-picker {
+      bottom: calc(var(--ui-bottom) + 78px);
+    }
+
+    .topic-item.selected {
+      background: rgba(79, 172, 254, 0.22);
+      border-color: rgba(79, 172, 254, 0.65);
     }
 
     body.picker-open #bubble {
@@ -2042,6 +2052,7 @@
     function renderAttachments() {
       attachStrip.innerHTML = '';
       attachStrip.classList.toggle('has-files', attachedFiles.length > 0);
+      body.classList.toggle('has-attach', attachedFiles.length > 0);
       attachedFiles.forEach((fullPath, idx) => {
         const name = fullPath.split('/').filter(Boolean).pop() || fullPath;
         const chip = document.createElement('div');
@@ -2102,14 +2113,28 @@
       });
     }
 
-    function showTopicPicker(topics, commandText) {
-      pendingCommand = commandText || '';
-      currentTopics = Array.isArray(topics) ? topics.slice(0, 2) : [];
-      topicList.innerHTML = '';
+    let selectedTopic = null;
 
+    function renderAttachClass() {
+      body.classList.toggle('has-attach', attachedFiles.length > 0);
+    }
+
+    function setRecentTopics(topics) {
+      currentTopics = Array.isArray(topics) ? topics.slice(0, 2) : [];
+      if (selectedTopic && !currentTopics.some(t => t.id === selectedTopic.id)) {
+        selectedTopic = currentTopics[0] || null;
+      } else if (!selectedTopic && currentTopics.length > 0) {
+        selectedTopic = currentTopics[0];
+      }
+      renderTopicChoices();
+    }
+
+    function renderTopicChoices() {
+      topicList.innerHTML = '';
       currentTopics.forEach((t, idx) => {
         const btn = document.createElement('button');
-        btn.className = 'topic-item';
+        const isSel = selectedTopic && selectedTopic.id === t.id;
+        btn.className = 'topic-item' + (isSel ? ' selected' : '');
         const sub = t.cwd ? t.cwd.split('/').filter(Boolean).pop() : (t.projectId && t.projectId !== 'outside-of-project' ? t.projectId : 'Recent topic');
         btn.innerHTML = `
         <span class="topic-key">${idx + 1}</span>
@@ -2117,13 +2142,15 @@
           <div class="topic-title"></div>
           <div class="topic-sub"></div>
         </span>
-        ${t.running ? '<span class="topic-live" title="Ativo"></span>' : ''}
+        ${t.running ? '<span class="topic-live" title="Active"></span>' : ''}
       `;
         btn.querySelector('.topic-title').textContent = t.title || 'Untitled';
         btn.querySelector('.topic-sub').textContent = sub;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          selectTopic(t);
+          selectedTopic = t;
+          renderTopicChoices();
+          cmdInput.focus();
         });
         topicList.appendChild(btn);
       });
@@ -2135,7 +2162,7 @@
       }
 
       const newBtn = document.createElement('button');
-      newBtn.className = 'topic-item topic-new';
+      newBtn.className = 'topic-item topic-new' + (!selectedTopic ? ' selected' : '');
       newBtn.innerHTML = `
       <span class="topic-key">+</span>
       <span class="topic-meta">
@@ -2145,10 +2172,16 @@
     `;
       newBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        selectTopic(null);
+        selectedTopic = null;
+        renderTopicChoices();
+        cmdInput.focus();
       });
       topicList.appendChild(newBtn);
+    }
 
+    function showTopicPicker(topics, commandText) {
+      pendingCommand = commandText || '';
+      setRecentTopics(topics);
       pickerOpen = true;
       body.classList.add('picker-open');
       topicPicker.classList.add('visible');
@@ -2189,7 +2222,26 @@
       body.classList.remove('cmd-open');
       cmdInput.blur();
       replyCard.classList.remove('visible');
-      postToSwift({ action: 'submitCommand', text });
+
+      const low = text.toLowerCase();
+      const localCmds = ['/sleep', '/happy', '/think', '/work', '/plan', '/swarm', '/search', '/approval', '/error', '/idle', '/mini', '/dnd'];
+      if (localCmds.includes(low)) {
+        postToSwift({ action: 'submitCommand', text });
+        return;
+      }
+
+      const filesToSend = attachedFiles.slice();
+      attachedFiles = [];
+      renderAttachments();
+      postToSwift({
+        action: 'executeForTopic',
+        text,
+        topicId: selectedTopic ? (selectedTopic.id || '') : '',
+        topicTitle: selectedTopic ? (selectedTopic.title || '') : '',
+        projectId: selectedTopic ? (selectedTopic.projectId || '') : '',
+        cwd: selectedTopic ? (selectedTopic.cwd || '') : '',
+        attachments: filesToSend
+      });
     }
 
     sendBtn.addEventListener('click', (e) => {
@@ -2370,6 +2422,7 @@
       setMicState,
       setTranscript,
       setCommandBarOpen,
+      setRecentTopics,
       showTopicPicker
     };
 

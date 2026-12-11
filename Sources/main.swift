@@ -606,6 +606,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         switch action {
         case "openCommandBar":
             setExpanded(true, focusWindow: true)
+            let topicsJSON = loadRecentTopicsJSON()
+            evalJS("window.GemiGravity && window.GemiGravity.setRecentTopics(\(topicsJSON));")
         case "closeCommandBar":
             speech.stop()
             setExpanded(false, focusWindow: false)
