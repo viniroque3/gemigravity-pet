@@ -1,0 +1,914 @@
+import Cocoa
+import WebKit
+import Network
+import Speech
+import AVFoundation
+
+// MARK: - Key-Capable Floating Transparent Panel
+
+final class PetPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+// MARK: - Draggable Transparent WKWebView
+
+final class PetWebView: WKWebView {
+    var onRightClick: ((NSEvent) -> Void)?
+    var onDragHover: ((Bool) -> Void)?
+    var onFilesDropped: (([String]) -> Void)?
+    var petAreaHeight: CGFloat = 156
+    private var dragStartScreen: NSPoint?
+    private var windowStartOrigin: NSPoint?
+    private var didDrag = false
+
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        if hasFileURLs(sender) {
+            onDragHover?(true)
+            return .copy
+        }
+        return []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        onDragHover?(false)
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        onDragHover?(false)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        return hasFileURLs(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onDragHover?(false)
+        let urls = extractFileURLs(sender)
+        guard !urls.isEmpty else { return false }
+        let paths = urls.map { $0.path }
+        DispatchQueue.main.async { [weak self] in
+            self?.onFilesDropped?(paths)
+        }
+        return true
+    }
+
+    private func hasFileURLs(_ info: NSDraggingInfo) -> Bool {
+        return !extractFileURLs(info).isEmpty
+    }
+
+    private func extractFileURLs(_ info: NSDraggingInfo) -> [URL] {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        return (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        // Only drag when grabbing the pet area; upper area is for text input & reply card
+        if local.y <= petAreaHeight {
+            dragStartScreen = NSEvent.mouseLocation
+            windowStartOrigin = window?.frame.origin
+            didDrag = false
+        } else {
+            dragStartScreen = nil
+            windowStartOrigin = nil
+        }
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = dragStartScreen, let origin = windowStartOrigin, let win = window else {
+            super.mouseDragged(with: event)
+            return
+        }
+        let current = NSEvent.mouseLocation
+        let dx = current.x - start.x
+        let dy = current.y - start.y
+        if hypot(dx, dy) > 4 {
+            didDrag = true
+            win.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y + dy))
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let wasDrag = didDrag
+        dragStartScreen = nil
+        windowStartOrigin = nil
+        didDrag = false
+        if !wasDrag {
+            super.mouseUp(with: event)
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onRightClick?(event)
+    }
+}
+
+// MARK: - Native macOS Speech-to-Text Controller
+
+final class SpeechController {
+    private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")) ?? SFSpeechRecognizer()
+    private let audioEngine = AVAudioEngine()
+    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private(set) var isListening = false
+
+    var onTranscript: ((String, Bool) -> Void)?
+    var onStateChange: ((Bool) -> Void)?
+    var onError: ((String) -> Void)?
+
+    func toggle() {
+        if isListening {
+            stop()
+        } else {
+            requestPermissionsAndStart()
+        }
+    }
+
+    private func requestPermissionsAndStart() {
+        SFSpeechRecognizer.requestAuthorization { [weak self] authStatus in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard authStatus == .authorized else {
+                    self.onError?("Permita Reconhecimento de Voz nos Ajustes do macOS")
+                    return
+                }
+                AVCaptureDevice.requestAccess(for: .audio) { granted in
+                    DispatchQueue.main.async {
+                        if granted {
+                            self.startRecording()
+                        } else {
+                            self.onError?("Permita acesso ao Microfone nos Ajustes do macOS")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func startRecording() {
+        stop()
+        guard let recognizer = speechRecognizer, recognizer.isAvailable else {
+            onError?("Reconhecimento de voz indisponível")
+            return
+        }
+
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        self.recognitionRequest = request
+
+        let inputNode = audioEngine.inputNode
+        let format = inputNode.outputFormat(forBus: 0)
+        inputNode.removeTap(onBus: 0)
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.append(buffer)
+        }
+
+        audioEngine.prepare()
+        do {
+            try audioEngine.start()
+        } catch {
+            onError?("Erro ao iniciar microfone")
+            stop()
+            return
+        }
+
+        isListening = true
+        onStateChange?(true)
+
+        recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let result = result {
+                    let text = result.bestTranscription.formattedString
+                    self.onTranscript?(text, result.isFinal)
+                    if result.isFinal {
+                        self.stop()
+                    }
+                }
+                if error != nil {
+                    self.stop()
+                }
+            }
+        }
+    }
+
+    func stop() {
+        if audioEngine.isRunning {
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+        }
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        if isListening {
+            isListening = false
+            onStateChange?(false)
+        }
+    }
+}
+
+// MARK: - Lightweight Local HTTP Server (127.0.0.1:23334)
+
+final class LocalHTTPServer {
+    private let port: UInt16
+    private var listener: NWListener?
+    private let queue = DispatchQueue(label: "gemigravity.http")
+    var onStateEvent: ((String, String?) -> Void)?
+    var onPermissionRequest: ((String, String, String, @escaping (String) -> Void) -> Void)?
+
+    init(port: UInt16 = 23334) {
+        self.port = port
+    }
+
+    func start() {
+        let params = NWParameters.tcp
+        params.requiredLocalEndpoint = NWEndpoint.hostPort(
+            host: NWEndpoint.Host("127.0.0.1"),
+            port: NWEndpoint.Port(rawValue: port)!
+        )
+        do {
+            let listener = try NWListener(using: params)
+            listener.newConnectionHandler = { [weak self] conn in
+                self?.handle(connection: conn)
+            }
+            listener.start(queue: queue)
+            self.listener = listener
+        } catch {
+            NSLog("GemiGravity HTTP server failed to start: \(error)")
+        }
+    }
+
+    private func sendJSON(_ body: String, on connection: NWConnection) {
+        let http = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+        connection.send(content: http.data(using: .utf8), completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+
+    private func handle(connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 32768) { [weak self] data, _, _, _ in
+            guard let self = self, let data = data, let raw = String(data: data, encoding: .utf8) else {
+                connection.cancel()
+                return
+            }
+
+            if raw.hasPrefix("GET /health") {
+                self.sendJSON("{\"status\":\"ok\",\"app\":\"gemigravity-pet\"}", on: connection)
+                return
+            }
+
+            if raw.hasPrefix("POST /permission"), let range = raw.range(of: "\r\n\r\n") {
+                let bodyStr = String(raw[range.upperBound...])
+                if let bodyData = bodyStr.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] {
+                    let tool = (json["tool"] as? String) ?? "tool"
+                    let detail = (json["detail"] as? String) ?? ""
+                    let reqId = (json["requestId"] as? String) ?? UUID().uuidString
+                    if let handler = self.onPermissionRequest {
+                        DispatchQueue.main.async {
+                            handler(reqId, tool, detail) { decision in
+                                self.queue.async {
+                                    self.sendJSON("{\"decision\":\"\(decision)\"}", on: connection)
+                                }
+                            }
+                        }
+                        return
+                    }
+                }
+                self.sendJSON("{\"decision\":\"ask\"}", on: connection)
+                return
+            }
+
+            if raw.hasPrefix("POST /state"), let range = raw.range(of: "\r\n\r\n") {
+                let bodyStr = String(raw[range.upperBound...])
+                if let bodyData = bodyStr.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+                   let state = json["state"] as? String {
+                    let label = json["label"] as? String
+                    DispatchQueue.main.async {
+                        self.onStateEvent?(state, label)
+                    }
+                }
+            }
+            self.sendJSON("{\"ok\":true}", on: connection)
+        }
+    }
+}
+
+// MARK: - App Delegate
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
+    private var panel: PetPanel!
+    private var webView: PetWebView!
+    private var statusItem: NSStatusItem!
+    private var server: LocalHTTPServer!
+    private let speech = SpeechController()
+    private var eyeTimer: Timer?
+    private var watchdogTimer: Timer?
+
+    private var dndEnabled = false
+    private var petApprovalsEnabled = true
+    private var miniMode = false
+    private var compactSize: CGFloat = 196
+    private var isExpanded = false
+    private var preMiniOrigin: NSPoint?
+    private var pendingApprovals: [String: (String) -> Void] = [:]
+    private var approvalTimers: [String: Timer] = [:]
+    private let userName: String = {
+        let full = NSFullUserName().trimmingCharacters(in: .whitespacesAndNewlines)
+        if let first = full.split(separator: " ").first, !first.isEmpty {
+            return String(first)
+        }
+        return NSUserName()
+    }()
+    private let homeDir = FileManager.default.homeDirectoryForCurrentUser.path
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        setupWindow()
+        setupSpeechCallbacks()
+        setupStatusBar()
+        setupEyeTracking()
+        setupHTTPServer()
+    }
+
+    private func setupWindow() {
+        let initW = max(compactSize, 276)
+        let initH = compactSize + 88
+        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let origin = NSPoint(x: screen.maxX - initW - 16, y: screen.minY + 24)
+        let rect = NSRect(origin: origin, size: NSSize(width: initW, height: initH))
+
+        panel = PetPanel(
+            contentRect: rect,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = .floating
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.delegate = self
+
+        let contentController = WKUserContentController()
+        contentController.add(self, name: "pet")
+        let config = WKWebViewConfiguration()
+        config.userContentController = contentController
+
+        webView = PetWebView(frame: NSRect(origin: .zero, size: rect.size), configuration: config)
+        webView.autoresizingMask = [.width, .height]
+        webView.setValue(false, forKey: "drawsBackground")
+        webView.onRightClick = { [weak self] event in
+            guard let self = self else { return }
+            NSMenu.popUpContextMenu(self.buildMenu(), with: event, for: self.webView)
+        }
+        webView.onDragHover = { [weak self] hovering in
+            self?.evalJS("window.GemiGravity && window.GemiGravity.setDragOver(\(hovering ? "true" : "false"));")
+        }
+        webView.onFilesDropped = { [weak self] paths in
+            guard let self = self, !paths.isEmpty else { return }
+            if let data = try? JSONSerialization.data(withJSONObject: paths),
+               let jsonStr = String(data: data, encoding: .utf8) {
+                self.setExpanded(true, focusWindow: true)
+                self.evalJS("window.GemiGravity && window.GemiGravity.addAttachments(\(jsonStr));")
+            }
+        }
+
+        if let htmlURL = Bundle.main.url(forResource: "pet", withExtension: "html") {
+            webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
+        } else {
+            let fallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web/pet.html")
+            webView.loadFileURL(fallback, allowingReadAccessTo: fallback.deletingLastPathComponent())
+        }
+
+        panel.contentView = webView
+        panel.orderFrontRegardless()
+    }
+
+    private func setupSpeechCallbacks() {
+        speech.onStateChange = { [weak self] listening in
+            self?.evalJS("window.GemiGravity && window.GemiGravity.setMicState(\(listening ? "true" : "false"));")
+        }
+        speech.onTranscript = { [weak self] text, isFinal in
+            guard let self = self else { return }
+            let escaped = self.jsEscape(text)
+            self.evalJS("window.GemiGravity && window.GemiGravity.setTranscript('\(escaped)', \(isFinal ? "true" : "false"));")
+        }
+        speech.onError = { [weak self] msg in
+            guard let self = self else { return }
+            self.evalJS("window.GemiGravity && window.GemiGravity.setMicState(false);")
+            self.evalJS("window.GemiGravity && window.GemiGravity.showBubble('\(self.jsEscape(msg))', 4000);")
+        }
+    }
+
+    // MARK: - WKScriptMessageHandler
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any],
+              let action = body["action"] as? String else { return }
+
+        switch action {
+        case "openCommandBar":
+            setExpanded(true, focusWindow: true)
+        case "closeCommandBar":
+            speech.stop()
+            setExpanded(false, focusWindow: false)
+        case "toggleMic":
+            speech.toggle()
+        case "stopMic":
+            speech.stop()
+        case "submitCommand":
+            if let text = body["text"] as? String {
+                handleCommand(text)
+            }
+        case "executeForTopic":
+            if let text = body["text"] as? String {
+                let topicId = body["topicId"] as? String ?? ""
+                let topicTitle = body["topicTitle"] as? String ?? ""
+                let projectId = body["projectId"] as? String ?? ""
+                let cwd = body["cwd"] as? String ?? ""
+                let attachments = body["attachments"] as? [String] ?? []
+                executePrompt(text, topicId: topicId, topicTitle: topicTitle, projectId: projectId, cwd: cwd, attachments: attachments)
+            }
+        case "cancelTopicPicker":
+            setExpanded(false, focusWindow: false)
+        case "approvalDecision":
+            let reqId = body["requestId"] as? String ?? ""
+            let decision = body["decision"] as? String ?? "ask"
+            resolveApproval(requestId: reqId, decision: decision)
+        default:
+            break
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if isExpanded && !speech.isListening && pendingApprovals.isEmpty {
+            evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+        }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if isExpanded && !speech.isListening && pendingApprovals.isEmpty {
+            evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+        }
+    }
+
+    private func setExpanded(_ expanded: Bool, focusWindow: Bool) {
+        let compactW = max(compactSize, 276)
+        let compactH = compactSize + 88
+        let targetWidth: CGFloat = expanded ? max(324, compactW) : compactW
+        let targetHeight: CGFloat = expanded ? max(compactSize + 220, 400) : compactH
+
+        if isExpanded != expanded || abs(panel.frame.width - targetWidth) > 1 || abs(panel.frame.height - targetHeight) > 1 {
+            isExpanded = expanded
+            var frame = panel.frame
+            let midX = frame.midX
+            let minY = frame.minY
+            frame.size = NSSize(width: targetWidth, height: targetHeight)
+            frame.origin.x = midX - targetWidth / 2
+            frame.origin.y = minY
+
+            if let screen = NSScreen.main?.visibleFrame {
+                if miniMode && !expanded {
+                    frame.origin.x = screen.maxX - targetWidth + 16
+                } else {
+                    frame.origin.x = max(screen.minX + 8, min(screen.maxX - targetWidth - 8, frame.origin.x))
+                }
+                frame.origin.y = max(screen.minY + 8, min(screen.maxY - targetHeight - 8, frame.origin.y))
+            }
+            panel.setFrame(frame, display: true, animate: false)
+        }
+
+        if focusWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    // MARK: - Recent Topics + Command Execution
+
+    private func loadRecentTopicsJSON() -> String {
+        let path = "\(homeDir)/.gemini/config/gemigravity_recent_topics.json"
+        if let data = FileManager.default.contents(atPath: path),
+           let str = String(data: data, encoding: .utf8),
+           !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return str
+        }
+        return "[]"
+    }
+
+    private func handleCommand(_ rawText: String) {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+
+        // Local instant pet commands bypass topic selection
+        switch lower {
+        case "/sleep", "dormir", "sleep":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "sleeping", label: "Zzz...")
+            return
+        case "/happy", "comemorar", "happy":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "happy", label: "Done")
+            return
+        case "/think", "pensar", "think":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "thinking", label: "Thinking...")
+            return
+        case "/work", "trabalhar", "work":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "working", label: "Working...")
+            return
+        case "/plan", "planejar", "plan":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "planning", label: "Elaborando plano...")
+            return
+        case "/swarm", "subagentes", "swarm":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "swarm", label: "Comandando subagentes...")
+            return
+        case "/search", "pesquisar", "search":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "searching", label: "Pesquisando na web...")
+            return
+        case "/approval", "autorizar", "approval":
+            showApprovalPrompt(requestId: "demo-\(UUID().uuidString)", tool: "run_command", detail: "npm run deploy --prod", completion: nil)
+            return
+        case "/error", "erro", "error":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "error", label: "Oops!")
+            return
+        case "/idle", "acordar", "idle":
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "idle", label: "Pronto")
+            return
+        case "/mini", "mini":
+            setExpanded(false, focusWindow: false)
+            toggleMiniMode()
+            return
+        case "/dnd", "dnd":
+            setExpanded(false, focusWindow: false)
+            toggleDND()
+            return
+        default:
+            break
+        }
+
+        // Show the 2 most recent active topics before executing
+        let topicsJSON = loadRecentTopicsJSON()
+        setExpanded(true, focusWindow: true)
+        evalJS("window.GemiGravity && window.GemiGravity.showTopicPicker(\(topicsJSON), '\(jsEscape(trimmed))');")
+    }
+
+    private func executePrompt(_ prompt: String, topicId: String, topicTitle: String, projectId: String, cwd: String, attachments: [String] = []) {
+        let targetLabel = topicTitle.isEmpty ? "Novo assunto" : topicTitle
+        sendStateToWeb(state: "thinking", label: targetLabel)
+
+        let fullPrompt: String
+        if attachments.isEmpty {
+            fullPrompt = prompt
+        } else {
+            let list = attachments.map { "- \($0)" }.joined(separator: "\n")
+            fullPrompt = "[Arquivos anexados]:\n\(list)\n\n\(prompt)"
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let output = self?.runAgyPrompt(fullPrompt, topicId: topicId, projectId: projectId, cwd: cwd, attachments: attachments)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let text = output, !text.isEmpty {
+                    let shortTask = String(prompt.prefix(48))
+                    self.setExpanded(true, focusWindow: false)
+                    self.sendStateToWeb(state: "happy", label: "\(self.userName), terminei: \(shortTask)")
+                    self.evalJS("window.GemiGravity && window.GemiGravity.showReply('\(self.jsEscape(text))');")
+                } else {
+                    self.sendStateToWeb(state: "error", label: "\(self.userName), deu erro ao chamar agy")
+                }
+            }
+        }
+    }
+
+    private func resolveAgyPath() -> String? {
+        let candidates = [
+            "\(homeDir)/.local/bin/agy",
+            "/opt/homebrew/bin/agy",
+            "/usr/local/bin/agy"
+        ]
+        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    private func runAgyPrompt(_ prompt: String, topicId: String, projectId: String, cwd: String, attachments: [String] = []) -> String? {
+        guard let agyPath = resolveAgyPath() else {
+            return "CLI agy não encontrada no PATH (~/.local/bin/agy)."
+        }
+
+        func invoke(args: [String]) -> (Int32, String, String) {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: agyPath)
+            proc.arguments = args
+            if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+                proc.currentDirectoryURL = URL(fileURLWithPath: cwd)
+            }
+            var env = ProcessInfo.processInfo.environment
+            env["PATH"] = "\(homeDir)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+            proc.environment = env
+
+            let outPipe = Pipe()
+            let errPipe = Pipe()
+            proc.standardOutput = outPipe
+            proc.standardError = errPipe
+
+            do {
+                try proc.run()
+                proc.waitUntilExit()
+                let outStr = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let errStr = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return (proc.terminationStatus, outStr, errStr)
+            } catch {
+                return (1, "", error.localizedDescription)
+            }
+        }
+
+        var baseArgs: [String] = []
+        if !projectId.isEmpty && projectId != "outside-of-project" {
+            baseArgs += ["--project", projectId]
+        }
+
+        var dirsToAdd: [String] = []
+        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+            dirsToAdd.append(cwd)
+        }
+        for path in attachments {
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: path, isDirectory: &isDir) {
+                let dir = isDir.boolValue ? path : URL(fileURLWithPath: path).deletingLastPathComponent().path
+                if !dirsToAdd.contains(dir) {
+                    dirsToAdd.append(dir)
+                }
+            }
+        }
+        for dir in dirsToAdd {
+            baseArgs += ["--add-dir", dir]
+        }
+
+        // First try resuming the exact conversation if selected
+        if !topicId.isEmpty {
+            let (code, out, _) = invoke(args: baseArgs + ["--conversation", topicId, "-p", prompt])
+            if code == 0 && !out.isEmpty {
+                return out
+            }
+        }
+
+        // Fallback: run directly in the selected project/workspace
+        let (_, out, err) = invoke(args: baseArgs + ["-p", prompt])
+        return !out.isEmpty ? out : (err.isEmpty ? nil : err)
+    }
+
+    // MARK: - Status Bar & Menu
+
+    private func setupStatusBar() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            if let img = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "GemiGravity Pet") {
+                img.isTemplate = true
+                button.image = img
+            } else {
+                button.title = "✦"
+            }
+        }
+        statusItem.menu = buildMenu()
+    }
+
+    private func buildMenu() -> NSMenu {
+        let menu = NSMenu()
+        let titleItem = NSMenuItem(title: "GemiGravity Pet", action: nil, keyEquivalent: "")
+        titleItem.isEnabled = false
+        menu.addItem(titleItem)
+
+        let openCmd = NSMenuItem(title: "Abrir Caixa de Comando", action: #selector(openCommandFromMenu), keyEquivalent: "k")
+        openCmd.target = self
+        menu.addItem(openCmd)
+        menu.addItem(.separator())
+
+        let statesMenu = NSMenu()
+        for (title, state, label) in [
+            ("Idle", "idle", ""),
+            ("Thinking (Hammer)", "thinking", "Thinking..."),
+            ("Working", "working", "run_command"),
+            ("Planning", "planning", "Elaborando plano..."),
+            ("Subagents (Swarm)", "swarm", "Comandando subagentes..."),
+            ("Searching Web", "searching", "Pesquisando na web..."),
+            ("Needs Approval", "approval", "\(userName), preciso da sua autorização!"),
+            ("Happy", "happy", "\(userName), terminei: tarefa concluída!"),
+            ("Error", "error", "Tool error"),
+            ("Sleeping", "sleeping", "")
+        ] {
+            let item = NSMenuItem(title: title, action: #selector(previewState(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = [state, label]
+            statesMenu.addItem(item)
+        }
+        let statesItem = NSMenuItem(title: "Preview State", action: nil, keyEquivalent: "")
+        statesItem.submenu = statesMenu
+        menu.addItem(statesItem)
+
+        let sizeMenu = NSMenu()
+        for (title, sz) in [("Small", 160.0), ("Medium", 196.0), ("Large", 235.0)] {
+            let item = NSMenuItem(title: title, action: #selector(changeSize(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = NSNumber(value: sz)
+            item.state = abs(compactSize - CGFloat(sz)) < 1 ? .on : .off
+            sizeMenu.addItem(item)
+        }
+        let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
+        sizeItem.submenu = sizeMenu
+        menu.addItem(sizeItem)
+
+        let miniItem = NSMenuItem(title: "Mini Mode (Edge Peek)", action: #selector(toggleMiniMode), keyEquivalent: "m")
+        miniItem.target = self
+        miniItem.state = miniMode ? .on : .off
+        menu.addItem(miniItem)
+
+        let approvalsItem = NSMenuItem(title: "Aprovações pelo Pet", action: #selector(togglePetApprovals), keyEquivalent: "a")
+        approvalsItem.target = self
+        approvalsItem.state = petApprovalsEnabled ? .on : .off
+        menu.addItem(approvalsItem)
+
+        let dndItem = NSMenuItem(title: "Do Not Disturb", action: #selector(toggleDND), keyEquivalent: "d")
+        dndItem.target = self
+        dndItem.state = dndEnabled ? .on : .off
+        menu.addItem(dndItem)
+
+        menu.addItem(.separator())
+        let quitItem = NSMenuItem(title: "Quit GemiGravity", action: #selector(quitApp), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        return menu
+    }
+
+    private func setupEyeTracking() {
+        eyeTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in
+            guard let self = self, let win = self.panel else { return }
+            let mouse = NSEvent.mouseLocation
+            // Pet sits near bottom-center of panel
+            let center = NSPoint(x: win.frame.midX, y: win.frame.minY + 80)
+            let dx = max(-1.0, min(1.0, (mouse.x - center.x) / 360.0))
+            let dy = max(-1.0, min(1.0, (center.y - mouse.y) / 360.0))
+            self.evalJS(String(format: "window.GemiGravity && window.GemiGravity.lookAt(%.3f, %.3f);", dx, dy))
+        }
+    }
+
+    private func setupHTTPServer() {
+        server = LocalHTTPServer(port: 23334)
+        server.onStateEvent = { [weak self] state, label in
+            guard let self = self, !self.dndEnabled else { return }
+            self.sendStateToWeb(state: state, label: label)
+        }
+        server.onPermissionRequest = { [weak self] reqId, tool, detail, completion in
+            guard let self = self, !self.dndEnabled, self.petApprovalsEnabled else {
+                completion("ask")
+                return
+            }
+            self.showApprovalPrompt(requestId: reqId, tool: tool, detail: detail, completion: completion)
+        }
+        server.start()
+    }
+
+    private func showApprovalPrompt(requestId: String, tool: String, detail: String, completion: ((String) -> Void)?) {
+        if let completion = completion {
+            pendingApprovals[requestId] = completion
+            let timer = Timer.scheduledTimer(withTimeInterval: 24.0, repeats: false) { [weak self] _ in
+                self?.resolveApproval(requestId: requestId, decision: "ask")
+            }
+            approvalTimers[requestId] = timer
+        }
+        setExpanded(true, focusWindow: true)
+        sendStateToWeb(state: "approval", label: "\(userName), preciso da sua autorização!")
+        evalJS("window.GemiGravity && window.GemiGravity.showApproval('\(jsEscape(requestId))', '\(jsEscape(tool))', '\(jsEscape(detail))', '\(jsEscape(userName))');")
+    }
+
+    private func resolveApproval(requestId: String, decision: String) {
+        approvalTimers.removeValue(forKey: requestId)?.invalidate()
+        if let completion = pendingApprovals.removeValue(forKey: requestId) {
+            completion(decision)
+        }
+        evalJS("window.GemiGravity && window.GemiGravity.hideApproval();")
+        setExpanded(false, focusWindow: false)
+        if decision == "allow" {
+            sendStateToWeb(state: "working", label: "Autorizado!")
+        } else if decision == "deny" {
+            sendStateToWeb(state: "idle", label: "Negado")
+        } else {
+            sendStateToWeb(state: "idle", label: nil)
+        }
+    }
+
+    private func evalJS(_ js: String) {
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func jsEscape(_ str: String) -> String {
+        return str
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "")
+    }
+
+    private func sendStateToWeb(state: String, label: String?) {
+        let escapedState = jsEscape(state)
+        let escapedLabel = jsEscape((label ?? "").replacingOccurrences(of: "\n", with: " "))
+        evalJS("window.GemiGravity && window.GemiGravity.setState('\(escapedState)', '\(escapedLabel)');")
+
+        watchdogTimer?.invalidate()
+        if ["thinking", "working", "planning", "swarm", "searching"].contains(state) {
+            watchdogTimer = Timer.scheduledTimer(withTimeInterval: 90.0, repeats: false) { [weak self] _ in
+                self?.sendStateToWeb(state: "idle", label: nil)
+            }
+        }
+    }
+
+    @objc private func openCommandFromMenu() {
+        evalJS("window.GemiGravity && window.GemiGravity.setCommandBarOpen(true);")
+    }
+
+    @objc private func previewState(_ sender: NSMenuItem) {
+        guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
+        if pair[0] == "approval" {
+            showApprovalPrompt(requestId: "demo-\(UUID().uuidString)", tool: "run_command", detail: "npm run deploy --prod", completion: nil)
+            return
+        }
+        sendStateToWeb(state: pair[0], label: pair[1])
+    }
+
+    @objc private func changeSize(_ sender: NSMenuItem) {
+        guard let num = sender.representedObject as? NSNumber else { return }
+        compactSize = CGFloat(num.doubleValue)
+        webView.petAreaHeight = compactSize * 0.8
+        evalJS("window.GemiGravity && window.GemiGravity.setScale(\(Int(compactSize)));")
+        setExpanded(isExpanded, focusWindow: false)
+        statusItem.menu = buildMenu()
+    }
+
+    @objc private func toggleMiniMode() {
+        miniMode.toggle()
+        if miniMode {
+            if isExpanded {
+                evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+            }
+            preMiniOrigin = panel.frame.origin
+            if let screen = NSScreen.main?.visibleFrame {
+                var frame = panel.frame
+                frame.origin.x = screen.maxX - frame.width + 16
+                panel.setFrame(frame, display: true, animate: true)
+            }
+        } else if let screen = NSScreen.main?.visibleFrame {
+            var frame = panel.frame
+            let restoredX = preMiniOrigin?.x ?? (screen.maxX - frame.width - 24)
+            frame.origin.x = max(screen.minX + 12, min(screen.maxX - frame.width - 24, restoredX))
+            panel.setFrame(frame, display: true, animate: true)
+            preMiniOrigin = nil
+        }
+        evalJS("window.GemiGravity && window.GemiGravity.setMiniMode(\(miniMode ? "true" : "false"));")
+        statusItem.menu = buildMenu()
+    }
+
+    @objc private func togglePetApprovals() {
+        petApprovalsEnabled.toggle()
+        statusItem.menu = buildMenu()
+    }
+
+    @objc private func toggleDND() {
+        dndEnabled.toggle()
+        statusItem.menu = buildMenu()
+    }
+
+    @objc private func quitApp() {
+        speech.stop()
+        NSApp.terminate(nil)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

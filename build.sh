@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APP_DIR="$ROOT_DIR/dist/GemiGravityPet.app"
+CONTENTS="$APP_DIR/Contents"
+MACOS="$CONTENTS/MacOS"
+RESOURCES="$CONTENTS/Resources"
+
+rm -rf "$APP_DIR"
+mkdir -p "$MACOS" "$RESOURCES"
+
+cat > "$CONTENTS/Info.plist" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>GemiGravityPet</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIconWhite</string>
+  <key>CFBundleIdentifier</key>
+  <string>dev.gemigravity.pet</string>
+  <key>CFBundleName</key>
+  <string>GemiGravity Pet</string>
+  <key>CFBundleVersion</key>
+  <string>1.2.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.2.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>O GemiGravity Pet usa o microfone para ouvir seus comandos por voz.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>O GemiGravity Pet usa o reconhecimento de fala do macOS para transcrever seus comandos.</string>
+</dict>
+</plist>
+EOF
+
+cp "$ROOT_DIR/web/pet.html" "$RESOURCES/pet.html"
+if [ -f "$ROOT_DIR/assets/AppIconWhite.icns" ]; then
+  cp "$ROOT_DIR/assets/AppIconWhite.icns" "$RESOURCES/AppIconWhite.icns"
+fi
+
+swiftc -O -swift-version 5 \
+  -framework Cocoa \
+  -framework WebKit \
+  -framework Network \
+  -framework Speech \
+  -framework AVFoundation \
+  "$ROOT_DIR/Sources/main.swift" \
+  -o "$MACOS/GemiGravityPet"
+
+chmod +x "$MACOS/GemiGravityPet"
+codesign --force --deep --sign - "$APP_DIR" 2>/dev/null || true
+echo "Built: $APP_DIR"

@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import sys
+import urllib.request
+
+PET_URL = "http://127.0.0.1:23334/state"
+PET_PERM_URL = "http://127.0.0.1:23334/permission"
+TOPICS_FILE = pathlib.Path.home() / ".gemini" / "config" / "gemigravity_recent_topics.json"
+
+
+def detect_user_name() -> str:
+    env_name = os.environ.get("GEMIGRAVITY_USER_NAME", "").strip()
+    if env_name:
+        return env_name
+    try:
+        import pwd
+        gecos = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+        if gecos:
+            return gecos.split()[0]
+    except Exception:
+        pass
+    fallback = os.environ.get("USER") or os.environ.get("USERNAME") or ""
+    return fallback.strip()
+
+
+USER_NAME = detect_user_name()
+
+TOOL_LABELS = {
+    "run_command": "Comando no terminal",
+    "read_file": "Lendo arquivo",
+    "edit_file": "Editando arquivo",
+    "write_file": "Salvando arquivo",
+    "search_web": "Pesquisando na web",
+    "grep_search": "Buscando no código",
+    "find_by_name": "Procurando arquivos",
+    "invoke_subagent": "Acionando subagente",
+    "browser": "Navegando na web",
+}
+
+
+def describe_permission(tool: str, args: dict) -> tuple[str, str]:
+    tool_pt = TOOL_LABELS.get(tool, "Ação do assistente")
+    cmd = str(args.get("CommandLine") or "").strip()
+    summary = str(args.get("toolSummary") or "").strip()
+
+    if tool == "run_command":
+        actions = []
+        low = cmd.lower()
+        if "iconutil" in low or "appicon" in low:
+            actions.append("atualizar o ícone do app")
+        if "build.sh" in low or "swiftc" in low:
+            actions.append("recompilar o GemiGravity Pet")
+        if "/applications/" in low and ("cp " in low or "mv " in low):
+            actions.append("instalar em Aplicativos")
+        if "open " in low and ".app" in low:
+            actions.append("abrir o aplicativo")
+        if "git push" in low:
+            actions.append("enviar código para o Git")
+        elif "git commit" in low:
+            actions.append("criar um commit no Git")
+        if "npm install" in low or "pip install" in low or "brew install" in low:
+            actions.append("instalar dependências")
+        if "rm -rf" in low and "/applications/" not in low and "iconset" not in low:
+            actions.append("remover arquivos/pastas")
+        if not actions and "curl " in low:
+            actions.append("fazer uma consulta de rede")
+
+        if actions:
+            desc = "Vou " + ", ".join(actions[:-1]) + (" e " + actions[-1] if len(actions) > 1 else actions[0]) + "."
+        elif summary:
+            desc = f"Executar: {summary}"
+        else:
+            first_line = cmd.splitlines()[0] if cmd else "comando no terminal"
+            desc = f"Executar no terminal: {first_line[:90]}"
+        return (tool_pt, desc)
+
+    path = str(args.get("Path") or args.get("path") or "")
+    if path:
+        fname = pathlib.Path(path).name
+        return (tool_pt, f"Alterar o arquivo {fname}.")
+    return (tool_pt, summary or "Executar uma ação no seu computador.")
+
+
+def post_state(state: str, label: str = "") -> None:
+    data = json.dumps({"state": state, "label": label}).encode("utf-8")
+    req = urllib.request.Request(
+        PET_URL,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=0.15):
+            pass
+    except Exception:
+        pass
+
+
+def refresh_recent_topics(payload: dict) -> None:
+    topics = []
+    ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+
+    if ls_addr and csrf:
+        try:
+            req = urllib.request.Request(
+                f"http://{ls_addr}/product.v1.ConversationService/ListConversations",
+                data=json.dumps({"pageSize": 5, "includeArchived": False}).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Connect-Protocol-Version": "1",
+                    "x-antigravity-csrf-token": csrf,
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=0.25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                for conv in data.get("conversations", [])[:2]:
+                    cid = conv.get("id", "")
+                    title = (conv.get("annotations") or {}).get("title") or (conv.get("state") or {}).get("summary") or cid[:8]
+                    project_id = (conv.get("metadata") or {}).get("projectId") or ""
+                    run_state = (conv.get("state") or {}).get("runState") or ""
+                    topics.append({
+                        "id": cid,
+                        "title": title.strip()[:64],
+                        "projectId": project_id,
+                        "cwd": "",
+                        "running": run_state == "RUN_STATE_RUNNING",
+                    })
+        except Exception:
+            pass
+
+    # Merge existing cwd info & current hook payload so workspace paths are preserved
+    existing = []
+    if TOPICS_FILE.exists():
+        try:
+            existing = json.loads(TOPICS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            existing = []
+
+    cwd_by_id = {t.get("id"): t.get("cwd", "") for t in existing if isinstance(t, dict) and t.get("id")}
+    hook_cid = payload.get("conversationId") or ""
+    hook_cwd = payload.get("cwd") or ((payload.get("workspacePaths") or [""])[0] if payload.get("workspacePaths") else "")
+    hook_input = (payload.get("lastUserInput") or "").strip()
+
+    if hook_cid and hook_cwd:
+        cwd_by_id[hook_cid] = hook_cwd
+
+    if topics:
+        for t in topics:
+            if not t["cwd"] and t["id"] in cwd_by_id:
+                t["cwd"] = cwd_by_id[t["id"]]
+    elif hook_cid:
+        # Fallback if LS env vars aren't exposed in hook: track directly from hook payload
+        prev_title = next((t.get("title") for t in existing if isinstance(t, dict) and t.get("id") == hook_cid), "")
+        title = prev_title or (hook_input[:56] if hook_input else (pathlib.Path(hook_cwd).name if hook_cwd else hook_cid[:8]))
+        current_entry = {
+            "id": hook_cid,
+            "title": title,
+            "projectId": os.environ.get("ANTIGRAVITY_PROJECT_ID", ""),
+            "cwd": hook_cwd,
+            "running": True,
+        }
+        others = [t for t in existing if isinstance(t, dict) and t.get("id") != hook_cid]
+        topics = [current_entry] + others[:1]
+
+    if topics:
+        try:
+            TOPICS_FILE.write_text(json.dumps(topics[:2], ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def classify_tool_state(tool_call: dict) -> tuple[str, str]:
+    tool = (tool_call or {}).get("name") or "tool"
+    args = (tool_call or {}).get("args") or {}
+    path_str = str(args.get("Path") or args.get("path") or "").lower()
+
+    if tool in ("search_web", "read_url_content", "browser"):
+        return ("searching", "Pesquisando na web...")
+    if tool in ("invoke_subagent", "send_message", "swarm", "run_workflow", "define_subagent"):
+        return ("swarm", "Comandando subagentes...")
+    if tool == "update_steps" or (tool in ("write_file", "edit_file") and ("plan" in path_str or "brain/" in path_str)):
+        return ("planning", "Elaborando plano...")
+    return ("working", TOOL_LABELS.get(tool, tool))
+
+
+RISKY_PATTERNS = (
+    "sudo ",
+    "git push",
+    "git reset --hard",
+    "npm publish",
+    "drop table",
+    "drop database",
+    "truncate table",
+    "gcloud projects delete",
+    "gsutil rm",
+    "chmod -r 777",
+)
+
+
+def needs_pet_approval(tool: str, args: dict) -> bool:
+    if tool != "run_command":
+        return False
+    cmd = str(args.get("CommandLine") or "").lower()
+    if any(pat in cmd for pat in RISKY_PATTERNS):
+        return True
+    if "rm -rf " in cmd and "/applications/gemigravitypet.app" not in cmd and "iconset" not in cmd:
+        return True
+    return False
+
+
+def request_pet_permission(tool: str, detail: str) -> str:
+    data = json.dumps({"tool": tool, "detail": detail}).encode("utf-8")
+    req = urllib.request.Request(
+        PET_PERM_URL,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=26) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            dec = body.get("decision", "ask")
+            return dec if dec in ("allow", "deny", "ask") else "ask"
+    except Exception:
+        return "ask"
+
+
+def summarize_task(raw: str) -> str:
+    cleaned = " ".join((raw or "").split())
+    if not cleaned:
+        return ""
+    return cleaned[:64] + ("…" if len(cleaned) > 64 else "")
+
+
+def main() -> None:
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+    except Exception:
+        payload = {}
+
+    event = payload.get("hookEventName") or (sys.argv[1] if len(sys.argv) > 1 else "")
+
+    refresh_recent_topics(payload)
+
+    if event == "SessionStart":
+        post_state("idle", f"Oi {USER_NAME}, pronto!")
+    elif event == "PreInvocation":
+        post_state("thinking", "Pensando...")
+    elif event == "PreToolUse":
+        tool_call = payload.get("toolCall") or {}
+        tool = tool_call.get("name") or "tool"
+        args = tool_call.get("args") or {}
+        if not needs_pet_approval(tool, args):
+            sys.stdout.write('{"decision": "ask"}\n')
+            sys.stdout.flush()
+            return
+        tool_pt, detail_pt = describe_permission(tool, args)
+        decision = request_pet_permission(tool_pt, detail_pt)
+        out = {"decision": decision}
+        if decision == "deny":
+            out["reason"] = f"Negado por {USER_NAME} no GemiGravity Pet"
+        sys.stdout.write(json.dumps(out) + "\n")
+        sys.stdout.flush()
+        return
+    elif event == "PostToolUse":
+        tool_call = payload.get("toolCall") or {}
+        tool = tool_call.get("name") or "tool"
+        if payload.get("error"):
+            post_state("error", f"{tool} failed")
+        else:
+            st, label = classify_tool_state(tool_call)
+            post_state(st, label)
+    elif event == "Stop":
+        reason = payload.get("terminationReason", "")
+        task_summary = summarize_task(payload.get("lastUserInput") or "")
+        if reason == "ERROR" or payload.get("error"):
+            post_state("error", f"{USER_NAME}, erro na tarefa")
+        elif reason == "USER_CANCELED":
+            post_state("idle", "Cancelado")
+        else:
+            msg = f"{USER_NAME}, terminei: {task_summary}" if task_summary else f"{USER_NAME}, tarefa concluída!"
+            post_state("happy", msg)
+
+    sys.stdout.write("{}\n")
+    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#EEF2FF"/>
+    </linearGradient>
+    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="geminiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="45%" stop-color="#6B7BFF"/>
+      <stop offset="80%" stop-color="#B06BFF"/>
+      <stop offset="100%" stop-color="#FF7EB3"/>
+    </linearGradient>
+    <linearGradient id="agBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="42%" stop-color="#5E72FF"/>
+      <stop offset="78%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="agRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#93C5FD" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="visorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B1224"/>
+      <stop offset="100%" stop-color="#172038"/>
+    </linearGradient>
+    <linearGradient id="orbitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.25"/>
+      <stop offset="35%" stop-color="#60A5FA" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#C084FC" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.25"/>
+    </linearGradient>
+    <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#93E5FF"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </radialGradient>
+    <radialGradient id="shadowGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.65"/>
+      <stop offset="60%" stop-color="#6366F1" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- macOS Rounded Squircle Tile (White) -->
+  <rect x="8" y="8" width="184" height="184" rx="42" fill="url(#bgGrad)" stroke="rgba(15,23,42,0.10)" stroke-width="2"/>
+  <rect x="8" y="8" width="184" height="184" rx="42" fill="url(#ambientGlow)"/>
+
+  <!-- Pet Centered & Scaled nicely -->
+  <g transform="translate(0, 2)">
+    <!-- Levitation shadow -->
+    <ellipse cx="100" cy="166" rx="42" ry="8.5" fill="url(#shadowGrad)"/>
+
+    <!-- Back half of orbital ring -->
+    <path d="M 30,112 A 70,22 0 0,1 170,112" fill="none" stroke="url(#orbitGrad)" stroke-width="3.2" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="56" cy="94" r="3.4" fill="#DDD6FE" opacity="0.75"/>
+
+    <!-- Mini Gemini sparkles -->
+    <path d="M 46,48 Q 46,56 54,56 Q 46,56 46,64 Q 46,56 38,56 Q 46,56 46,48 Z" fill="url(#geminiGrad)"/>
+    <path d="M 154,46 Q 154,53 161,53 Q 154,53 154,60 Q 154,53 147,53 Q 154,53 154,46 Z" fill="#38BDF8"/>
+
+    <!-- Antigravity Delta-Arch Body -->
+    <path d="M 100,56
+             C 124,56 146,84 150,120
+             C 152,138 142,150 128,150
+             C 118,150 112,141 100,141
+             C 88,141 82,150 72,150
+             C 58,150 48,138 50,120
+             C 54,84 76,56 100,56 Z"
+          fill="url(#agBodyGrad)"
+          stroke="url(#agRimGrad)"
+          stroke-width="2.4"/>
+    <path d="M 74,76 C 85,64 115,64 126,76 C 115,71 85,71 74,76 Z" fill="#FFFFFF" opacity="0.3"/>
+    <ellipse cx="100" cy="145" rx="16" ry="4" fill="#38BDF8" opacity="0.75"/>
+
+    <!-- Dark Glass Visor -->
+    <rect x="65" y="92" width="70" height="36" rx="18" fill="url(#visorGrad)" stroke="rgba(147, 197, 253, 0.4)" stroke-width="1.6"/>
+
+    <!-- Glowing Eyes -->
+    <rect x="78" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)"/>
+    <circle cx="82" cy="106" r="2.3" fill="#FFFFFF"/>
+    <rect x="110" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)"/>
+    <circle cx="114" cy="106" r="2.3" fill="#FFFFFF"/>
+
+    <!-- Gemini 4-Point Sparkle Crown -->
+    <path d="M 100,20
+             Q 100,44 124,44
+             Q 100,44 100,68
+             Q 100,44 76,44
+             Q 100,44 100,20 Z"
+          fill="url(#geminiGrad)"
+          stroke="#FFFFFF"
+          stroke-opacity="0.6"
+          stroke-width="1.2"/>
+
+    <!-- Front half of orbital ring + front glowing sphere -->
+    <path d="M 170,112 A 70,22 0 0,1 30,112" fill="none" stroke="url(#orbitGrad)" stroke-width="3.4" stroke-linecap="round"/>
+    <circle cx="144" cy="129" r="5" fill="#60A5FA" stroke="#FFFFFF" stroke-width="1.4"/>
+  </g>
+</svg>

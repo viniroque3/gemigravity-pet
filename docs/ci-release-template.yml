@@ -1,0 +1,53 @@
+name: Build Cross-Platform Packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build macOS App
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          cd dist && zip -r GemiGravityPet-macOS.zip GemiGravityPet.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GemiGravityPet-macOS
+          path: dist/GemiGravityPet-macOS.zip
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Windows App
+        shell: pwsh
+        run: |
+          .\windows\build.ps1
+          Compress-Archive -Path dist\windows\* -DestinationPath dist\GemiGravityPet-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GemiGravityPet-Windows
+          path: dist/GemiGravityPet-Windows.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package Linux App
+        run: |
+          mkdir -p dist/linux
+          cp -r linux web hook scripts assets dist/linux/
+          tar -czf dist/GemiGravityPet-Linux.tar.gz -C dist linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GemiGravityPet-Linux
+          path: dist/GemiGravityPet-Linux.tar.gz

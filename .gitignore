@@ -1,0 +1,21 @@
+# Build & runtime artifacts
+dist/
+build/
+windows/bin/
+windows/obj/
+*.iconset/
+
+# Local private state & user data
+recent_topics.json
+*recent_topics*.json
+*.env
+.env*
+*.secret
+*.key
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.log
