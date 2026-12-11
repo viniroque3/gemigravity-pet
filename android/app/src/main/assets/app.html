@@ -308,11 +308,88 @@
       color: #f5f5f7;
       font-size: 12.5px;
       font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .topic-btn.selected {
       background: rgba(79, 172, 254, 0.16);
       border-color: rgba(79, 172, 254, 0.65);
+    }
+
+    .topic-title-txt {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topic-status {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .topic-status .ts-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #8e8e93;
+    }
+
+    .topic-status.st-working,
+    .topic-status.st-thinking,
+    .topic-status.st-planning,
+    .topic-status.st-swarm,
+    .topic-status.st-searching {
+      background: rgba(10, 132, 255, 0.2);
+      color: #64d2ff;
+    }
+
+    .topic-status.st-working .ts-dot,
+    .topic-status.st-thinking .ts-dot,
+    .topic-status.st-planning .ts-dot,
+    .topic-status.st-swarm .ts-dot,
+    .topic-status.st-searching .ts-dot {
+      background: #64d2ff;
+      animation: crownPulse 1s ease-in-out infinite;
+    }
+
+    .topic-status.st-done {
+      background: rgba(48, 209, 88, 0.18);
+      color: #30d158;
+    }
+
+    .topic-status.st-done .ts-dot {
+      background: #30d158;
+    }
+
+    .topic-status.st-approval {
+      background: rgba(255, 214, 10, 0.2);
+      color: #ffd60a;
+    }
+
+    .topic-status.st-approval .ts-dot {
+      background: #ffd60a;
+    }
+
+    .topic-status.st-error {
+      background: rgba(255, 69, 58, 0.2);
+      color: #ff6961;
+    }
+
+    .topic-status.st-error .ts-dot {
+      background: #ff453a;
     }
 
     /* Bottom Command Bar */
@@ -1208,7 +1285,17 @@
       (topics || []).slice(0, 2).forEach((t) => {
         const btn = document.createElement('button');
         btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
-        btn.textContent = t.title || 'Recent topic';
+        const st = (t.status || (t.running ? 'working' : 'done')).toLowerCase();
+        const lbl = t.statusLabel || (st === 'done' ? 'Done' : (st === 'working' ? 'Working' : st.charAt(0).toUpperCase() + st.slice(1)));
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'topic-title-txt';
+        titleSpan.textContent = t.title || 'Recent topic';
+        const badge = document.createElement('span');
+        badge.className = `topic-status st-${st}`;
+        badge.innerHTML = `<span class="ts-dot"></span><span></span>`;
+        badge.querySelector('span:last-child').textContent = lbl;
+        btn.appendChild(titleSpan);
+        btn.appendChild(badge);
         btn.onclick = () => { selectedTopic = t; lastTopicsKey = ''; renderTopics(topics); };
         topicsList.appendChild(btn);
       });
