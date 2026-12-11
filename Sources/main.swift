@@ -630,6 +630,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             }
         case "cancelTopicPicker":
             setExpanded(false, focusWindow: false)
+        case "openTopicWindow":
+            let topicId = body["topicId"] as? String ?? ""
+            let cwd = body["cwd"] as? String ?? ""
+            openTopicInAntigravity(topicId: topicId, cwd: cwd)
         case "approvalDecision":
             let reqId = body["requestId"] as? String ?? ""
             let decision = body["decision"] as? String ?? "ask"
@@ -684,6 +688,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     // MARK: - Recent Topics + Command Execution
+
+    private func openTopicInAntigravity(topicId: String, cwd: String) {
+        let ws = NSWorkspace.shared
+        // 1) Try registered Antigravity conversation deep-link schemes
+        if !topicId.isEmpty {
+            let candidates = [
+                "antigravity://conversation/\(topicId)",
+                "antigravity-ide://conversation/\(topicId)",
+                "conversation://\(topicId)"
+            ]
+            for raw in candidates {
+                if let url = URL(string: raw), ws.urlForApplication(toOpen: url) != nil {
+                    ws.open(url)
+                    return
+                }
+            }
+        }
+
+        // 2) Fallback: open workspace folder or activate Antigravity app directly
+        let appPaths = [
+            "/Applications/Antigravity.app",
+            "/Applications/Antigravity IDE.app",
+            "/Applications/Google Antigravity.app"
+        ]
+        if let appPath = appPaths.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+            let appURL = URL(fileURLWithPath: appPath)
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true
+            if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+                ws.open([URL(fileURLWithPath: cwd)], withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
+            } else {
+                ws.openApplication(at: appURL, configuration: cfg, completionHandler: nil)
+            }
+        }
+    }
 
     private func loadRecentTopicsJSON() -> String {
         let path = "\(homeDir)/.gemini/config/gemigravity_recent_topics.json"

@@ -2143,6 +2143,7 @@
           <div class="topic-sub"></div>
         </span>
         ${t.running ? '<span class="topic-live" title="Active"></span>' : ''}
+        <span class="topic-open-icon" title="Open in Antigravity" style="font-size:11px;opacity:0.65;padding-left:2px;">↗</span>
       `;
         btn.querySelector('.topic-title').textContent = t.title || 'Untitled';
         btn.querySelector('.topic-sub').textContent = sub;
@@ -2150,7 +2151,11 @@
           e.stopPropagation();
           selectedTopic = t;
           renderTopicChoices();
-          cmdInput.focus();
+          postToSwift({
+            action: 'openTopicWindow',
+            topicId: t.id || '',
+            cwd: t.cwd || ''
+          });
         });
         topicList.appendChild(btn);
       });
