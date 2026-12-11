@@ -98,7 +98,7 @@ def post_state(state: str, label: str = "") -> None:
         pass
 
 
-def refresh_recent_topics(payload: dict) -> None:
+def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str = "") -> None:
     topics = []
     ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
@@ -122,17 +122,19 @@ def refresh_recent_topics(payload: dict) -> None:
                     title = (conv.get("annotations") or {}).get("title") or (conv.get("state") or {}).get("summary") or cid[:8]
                     project_id = (conv.get("metadata") or {}).get("projectId") or ""
                     run_state = (conv.get("state") or {}).get("runState") or ""
+                    is_running = run_state == "RUN_STATE_RUNNING"
                     topics.append({
                         "id": cid,
                         "title": title.strip()[:64],
                         "projectId": project_id,
                         "cwd": "",
-                        "running": run_state == "RUN_STATE_RUNNING",
+                        "running": is_running,
+                        "status": "working" if is_running else "done",
+                        "statusLabel": "Working" if is_running else "Done",
                     })
         except Exception:
             pass
 
-    # Merge existing cwd info & current hook payload so workspace paths are preserved
     existing = []
     if TOPICS_FILE.exists():
         try:
@@ -141,6 +143,7 @@ def refresh_recent_topics(payload: dict) -> None:
             existing = []
 
     cwd_by_id = {t.get("id"): t.get("cwd", "") for t in existing if isinstance(t, dict) and t.get("id")}
+    prev_by_id = {t.get("id"): t for t in existing if isinstance(t, dict) and t.get("id")}
     hook_cid = payload.get("conversationId") or ""
     hook_cwd = payload.get("cwd") or ((payload.get("workspacePaths") or [""])[0] if payload.get("workspacePaths") else "")
     hook_input = (payload.get("lastUserInput") or "").strip()
@@ -152,22 +155,36 @@ def refresh_recent_topics(payload: dict) -> None:
         for t in topics:
             if not t["cwd"] and t["id"] in cwd_by_id:
                 t["cwd"] = cwd_by_id[t["id"]]
+            if hook_cid and t["id"] == hook_cid and live_status:
+                t["status"] = live_status
+                t["statusLabel"] = live_label or live_status.capitalize()
+                t["running"] = live_status in ("thinking", "working", "planning", "swarm", "searching", "approval")
+            elif t["id"] in prev_by_id and not t["running"]:
+                prev = prev_by_id[t["id"]]
+                if prev.get("status") in ("done", "error", "idle"):
+                    t["status"] = prev.get("status")
+                    t["statusLabel"] = prev.get("statusLabel", "Done")
     elif hook_cid:
-        # Fallback if LS env vars aren't exposed in hook: track directly from hook payload
-        prev_title = next((t.get("title") for t in existing if isinstance(t, dict) and t.get("id") == hook_cid), "")
+        prev = prev_by_id.get(hook_cid, {})
+        prev_title = prev.get("title", "")
         title = prev_title or (hook_input[:56] if hook_input else (pathlib.Path(hook_cwd).name if hook_cwd else hook_cid[:8]))
+        st = live_status or "working"
+        lbl = live_label or ("Working" if st == "working" else st.capitalize())
         current_entry = {
             "id": hook_cid,
             "title": title,
             "projectId": os.environ.get("ANTIGRAVITY_PROJECT_ID", ""),
             "cwd": hook_cwd,
-            "running": True,
+            "running": st in ("thinking", "working", "planning", "swarm", "searching", "approval"),
+            "status": st,
+            "statusLabel": lbl,
         }
         others = [t for t in existing if isinstance(t, dict) and t.get("id") != hook_cid]
         topics = [current_entry] + others[:1]
 
     if topics:
         try:
+            TOPICS_FILE.parent.mkdir(parents=True, exist_ok=True)
             TOPICS_FILE.write_text(json.dumps(topics[:2], ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
@@ -245,13 +262,14 @@ def main() -> None:
 
     event = payload.get("hookEventName") or (sys.argv[1] if len(sys.argv) > 1 else "")
 
-    refresh_recent_topics(payload)
-
     if event == "SessionStart":
+        refresh_recent_topics(payload, "idle", "Idle")
         post_state("idle", f"Hi {USER_NAME}, ready!" if USER_NAME else "Ready!")
     elif event == "PreInvocation":
+        refresh_recent_topics(payload, "thinking", "Thinking")
         post_state("thinking", "Thinking...")
     elif event == "PreToolUse":
+        refresh_recent_topics(payload, "working", "Working")
         tool_call = payload.get("toolCall") or {}
         tool = tool_call.get("name") or "tool"
         args = tool_call.get("args") or {}
@@ -259,6 +277,7 @@ def main() -> None:
             sys.stdout.write('{"decision": "ask"}\n')
             sys.stdout.flush()
             return
+        refresh_recent_topics(payload, "approval", "Approval")
         tool_label, detail_label = describe_permission(tool, args)
         decision = request_pet_permission(tool_label, detail_label)
         out = {"decision": decision}
@@ -271,18 +290,23 @@ def main() -> None:
         tool_call = payload.get("toolCall") or {}
         tool = tool_call.get("name") or "tool"
         if payload.get("error"):
+            refresh_recent_topics(payload, "error", "Error")
             post_state("error", f"{tool} failed")
         else:
             st, label = classify_tool_state(tool_call)
+            refresh_recent_topics(payload, st, st.capitalize())
             post_state(st, label)
     elif event == "Stop":
         reason = payload.get("terminationReason", "")
         task_summary = summarize_task(payload.get("lastUserInput") or "")
         if reason == "ERROR" or payload.get("error"):
+            refresh_recent_topics(payload, "error", "Error")
             post_state("error", f"{USER_NAME}, task failed" if USER_NAME else "Task failed")
         elif reason == "USER_CANCELED":
+            refresh_recent_topics(payload, "idle", "Canceled")
             post_state("idle", "Canceled")
         else:
+            refresh_recent_topics(payload, "done", "Done")
             prefix = f"{USER_NAME}, finished: " if USER_NAME else "Finished: "
             msg = f"{prefix}{task_summary}" if task_summary else (f"{USER_NAME}, task completed!" if USER_NAME else "Task completed!")
             post_state("happy", msg)
