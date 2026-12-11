@@ -40,6 +40,7 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
 EOF
 
 cp "$ROOT_DIR/web/pet.html" "$RESOURCES/pet.html"
+cp "$ROOT_DIR/web/mobile.html" "$RESOURCES/mobile.html"
 if [ -f "$ROOT_DIR/assets/AppIconWhite.icns" ]; then
   cp "$ROOT_DIR/assets/AppIconWhite.icns" "$RESOURCES/AppIconWhite.icns"
 fi
@@ -50,6 +51,7 @@ swiftc -O -swift-version 5 \
   -framework Network \
   -framework Speech \
   -framework AVFoundation \
+  -framework CoreImage \
   "$ROOT_DIR/Sources/main.swift" \
   -o "$MACOS/GemiGravityPet"
 

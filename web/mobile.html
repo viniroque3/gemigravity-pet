@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>GemiGravity Remote</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #111318;
+    color: #f5f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app {
+    min-height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top, 18px) 16px calc(env(safe-area-inset-bottom, 16px) + 14px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+  }
+  .brand {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .conn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.8);
+  }
+  .conn-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #30d158;
+  }
+  .conn-dot.off { background: #ff453a; }
+
+  /* Pet Hero Card */
+  .pet-card {
+    background: rgba(28, 28, 32, 0.9);
+    border: 0.5px solid rgba(255,255,255,0.12);
+    border-radius: 22px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .pet-svg {
+    width: 112px;
+    height: 112px;
+    animation: floatPet 3s ease-in-out infinite;
+  }
+  @keyframes floatPet {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.07);
+    border: 0.5px solid rgba(255,255,255,0.12);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    max-width: 100%;
+  }
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #64d2ff;
+    flex-shrink: 0;
+  }
+
+  /* Approval Banner */
+  #approval-box {
+    display: none;
+    background: rgba(36, 32, 22, 0.95);
+    border: 1px solid rgba(255, 214, 10, 0.45);
+    border-radius: 18px;
+    padding: 14px;
+    gap: 10px;
+    flex-direction: column;
+  }
+  #approval-box.visible { display: flex; }
+  .ap-title { font-size: 13.5px; font-weight: 600; color: #ffd60a; }
+  .ap-tool { font-size: 11.5px; color: rgba(255,255,255,0.62); }
+  .ap-detail {
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .ap-actions { display: flex; gap: 8px; }
+  .ap-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 12px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ap-allow { background: #30d158; color: #0a180e; }
+  .ap-deny { background: rgba(255,69,58,0.22); color: #ff6961; border: 0.5px solid rgba(255,69,58,0.38); }
+
+  /* Reply Box */
+  #reply-box {
+    display: none;
+    background: rgba(28, 28, 32, 0.9);
+    border: 0.5px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    max-height: 180px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #reply-box.visible { display: block; }
+  .reply-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Topics Selector */
+  .section-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.55);
+    margin-bottom: 6px;
+  }
+  .topics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .topic-btn {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #f5f5f7;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .topic-btn.selected {
+    background: rgba(79, 172, 254, 0.16);
+    border-color: rgba(79, 172, 254, 0.65);
+  }
+
+  /* Bottom Command Bar */
+  .spacer { flex: 1; }
+  .cmd-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 999px;
+    background: rgba(28, 28, 32, 0.96);
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .cmd-bar input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-size: 15px;
+  }
+  .cmd-bar input::placeholder { color: rgba(255,255,255,0.42); }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #mic-btn { background: rgba(255,255,255,0.1); color: #fff; }
+  #mic-btn.active { background: #ff453a; }
+  #send-btn { background: #f5f5f7; color: #111318; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">GemiGravity Remote</div>
+    <div class="conn-badge">
+      <span id="conn-dot" class="conn-dot"></span>
+      <span id="conn-text">Conectado</span>
+    </div>
+  </header>
+
+  <section class="pet-card">
+    <svg class="pet-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gG" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#4FACFE"/><stop offset="50%" stop-color="#7B6BFF"/><stop offset="100%" stop-color="#FF7EB3"/>
+        </linearGradient>
+        <linearGradient id="bG" x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stop-color="#4285F4"/><stop offset="50%" stop-color="#6E66FF"/><stop offset="100%" stop-color="#22D3EE"/>
+        </linearGradient>
+      </defs>
+      <path d="M 30,112 A 70,22 0 0,1 170,112" fill="none" stroke="#60A5FA" stroke-width="3" opacity="0.45"/>
+      <path d="M 100,56 C 124,56 146,84 150,120 C 152,138 142,150 128,150 C 118,150 112,141 100,141 C 88,141 82,150 72,150 C 58,150 48,138 50,120 C 54,84 76,56 100,56 Z" fill="url(#bG)"/>
+      <rect x="65" y="92" width="70" height="36" rx="18" fill="#0B1224"/>
+      <rect x="78" y="102" width="12" height="16" rx="6" fill="#7DD3FC"/>
+      <rect x="110" y="102" width="12" height="16" rx="6" fill="#7DD3FC"/>
+      <path d="M 100,20 Q 100,44 124,44 Q 100,44 100,68 Q 100,44 76,44 Q 100,44 100,20 Z" fill="url(#gG)"/>
+      <path d="M 170,112 A 70,22 0 0,1 30,112" fill="none" stroke="#A78BFA" stroke-width="3.2"/>
+    </svg>
+    <div class="status-pill">
+      <span id="status-dot" class="status-dot"></span>
+      <span id="status-text">Pronto</span>
+    </div>
+  </section>
+
+  <section id="approval-box">
+    <div id="ap-title" class="ap-title">Preciso da sua autorização</div>
+    <div id="ap-tool" class="ap-tool"></div>
+    <div id="ap-detail" class="ap-detail"></div>
+    <div class="ap-actions">
+      <button id="ap-deny" class="ap-btn ap-deny">Negar</button>
+      <button id="ap-allow" class="ap-btn ap-allow">Autorizar</button>
+    </div>
+  </section>
+
+  <section id="reply-box">
+    <div class="reply-label">Última resposta</div>
+    <div id="reply-text"></div>
+  </section>
+
+  <section>
+    <div class="section-label">Enviar comando para:</div>
+    <div id="topics-list" class="topics"></div>
+  </section>
+
+  <div class="spacer"></div>
+
+  <div class="cmd-bar">
+    <input id="cmd-input" type="text" placeholder="Digite ou fale um comando..." autocomplete="off">
+    <button id="mic-btn" class="icon-btn" title="Microfone">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+    </button>
+    <button id="send-btn" class="icon-btn" title="Enviar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const TOKEN = params.get('token') || '';
+  const connDot = document.getElementById('conn-dot');
+  const connText = document.getElementById('conn-text');
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  const approvalBox = document.getElementById('approval-box');
+  const apTitle = document.getElementById('ap-title');
+  const apTool = document.getElementById('ap-tool');
+  const apDetail = document.getElementById('ap-detail');
+  const replyBox = document.getElementById('reply-box');
+  const replyText = document.getElementById('reply-text');
+  const topicsList = document.getElementById('topics-list');
+  const cmdInput = document.getElementById('cmd-input');
+  const micBtn = document.getElementById('mic-btn');
+  const sendBtn = document.getElementById('send-btn');
+
+  let selectedTopic = null; // null = novo assunto
+  let activeApprovalId = '';
+  let lastTopicsKey = '';
+  let recognition = null;
+
+  const STATE_COLORS = {
+    idle: '#8e8e93', thinking: '#ffd60a', working: '#0a84ff',
+    planning: '#64d2ff', swarm: '#ffd60a', searching: '#30d158',
+    approval: '#ffd60a', happy: '#30d158', error: '#ff453a', sleeping: '#93c5fd'
+  };
+
+  function apiFetch(path, options = {}) {
+    const sep = path.includes('?') ? '&' : '?';
+    return fetch(`${path}${sep}token=${encodeURIComponent(TOKEN)}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', 'X-Pet-Token': TOKEN, ...(options.headers || {}) }
+    });
+  }
+
+  function renderTopics(topics) {
+    const key = JSON.stringify(topics) + '|' + (selectedTopic ? selectedTopic.id : 'NEW');
+    if (key === lastTopicsKey) return;
+    lastTopicsKey = key;
+    topicsList.innerHTML = '';
+
+    (topics || []).slice(0, 2).forEach((t) => {
+      const btn = document.createElement('button');
+      btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
+      btn.textContent = t.title || 'Assunto recente';
+      btn.onclick = () => { selectedTopic = t; lastTopicsKey = ''; renderTopics(topics); };
+      topicsList.appendChild(btn);
+    });
+
+    const newBtn = document.createElement('button');
+    newBtn.className = 'topic-btn' + (!selectedTopic ? ' selected' : '');
+    newBtn.textContent = '+ Abrir novo assunto';
+    newBtn.onclick = () => { selectedTopic = null; lastTopicsKey = ''; renderTopics(topics); };
+    topicsList.appendChild(newBtn);
+  }
+
+  async function pollStatus() {
+    try {
+      const res = await apiFetch('/api/status');
+      if (!res.ok) throw new Error('auth');
+      const data = await res.json();
+      connDot.classList.remove('off');
+      connText.textContent = 'Conectado';
+      statusDot.style.background = STATE_COLORS[data.state] || '#64d2ff';
+      statusText.textContent = data.label || data.state || 'Pronto';
+
+      if (data.pendingApproval && data.pendingApproval.requestId) {
+        activeApprovalId = data.pendingApproval.requestId;
+        apTitle.textContent = data.userName ? `${data.userName}, preciso da sua autorização` : 'Preciso da sua autorização';
+        apTool.textContent = data.pendingApproval.tool || '';
+        apDetail.textContent = data.pendingApproval.detail || '';
+        approvalBox.classList.add('visible');
+      } else {
+        activeApprovalId = '';
+        approvalBox.classList.remove('visible');
+      }
+
+      if (data.lastReply) {
+        replyText.textContent = data.lastReply;
+        replyBox.classList.add('visible');
+      }
+
+      if (!selectedTopic && Array.isArray(data.topics) && data.topics.length > 0 && lastTopicsKey === '') {
+        selectedTopic = data.topics[0];
+      }
+      renderTopics(data.topics || []);
+    } catch {
+      connDot.classList.add('off');
+      connText.textContent = 'Desconectado';
+    }
+  }
+
+  async function sendCommand() {
+    const text = cmdInput.value.trim();
+    if (!text) return;
+    cmdInput.value = '';
+    statusText.textContent = 'Enviando comando...';
+    await apiFetch('/api/command', {
+      method: 'POST',
+      body: JSON.stringify({
+        text,
+        topicId: selectedTopic ? (selectedTopic.id || '') : '',
+        topicTitle: selectedTopic ? (selectedTopic.title || '') : '',
+        projectId: selectedTopic ? (selectedTopic.projectId || '') : '',
+        cwd: selectedTopic ? (selectedTopic.cwd || '') : ''
+      })
+    });
+    pollStatus();
+  }
+
+  async function sendApproval(decision) {
+    if (!activeApprovalId) return;
+    const reqId = activeApprovalId;
+    approvalBox.classList.remove('visible');
+    await apiFetch('/api/approval', {
+      method: 'POST',
+      body: JSON.stringify({ requestId: reqId, decision })
+    });
+    pollStatus();
+  }
+
+  sendBtn.onclick = sendCommand;
+  cmdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCommand(); });
+  document.getElementById('ap-allow').onclick = () => sendApproval('allow');
+  document.getElementById('ap-deny').onclick = () => sendApproval('deny');
+
+  // Mobile voice dictation (Web Speech API)
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  micBtn.onclick = () => {
+    if (!SR) {
+      cmdInput.focus();
+      alert('Use o botão de microfone do teclado do celular para ditar.');
+      return;
+    }
+    if (recognition) {
+      recognition.stop();
+      recognition = null;
+      micBtn.classList.remove('active');
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = 'pt-BR';
+    recognition.interimResults = true;
+    recognition.onresult = (e) => {
+      const txt = Array.from(e.results).map(r => r[0].transcript).join('');
+      cmdInput.value = txt;
+    };
+    recognition.onend = () => {
+      micBtn.classList.remove('active');
+      recognition = null;
+    };
+    micBtn.classList.add('active');
+    recognition.start();
+  };
+
+  pollStatus();
+  setInterval(pollStatus, 1500);
+</script>
+</body>
+</html>

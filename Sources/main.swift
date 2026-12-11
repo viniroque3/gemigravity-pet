@@ -3,6 +3,8 @@ import WebKit
 import Network
 import Speech
 import AVFoundation
+import CoreImage
+import Darwin
 
 // MARK: - Key-Capable Floating Transparent Panel
 
@@ -311,6 +313,169 @@ final class LocalHTTPServer {
     }
 }
 
+// MARK: - Opt-In Mobile Remote Server (0.0.0.0:23335, Token-Protected)
+
+final class MobileRemoteServer {
+    let port: UInt16
+    private(set) var token: String
+    private(set) var isRunning = false
+    private var listener: NWListener?
+    private let queue = DispatchQueue(label: "gemigravity.mobile")
+
+    var onGetStatus: (() -> String)?
+    var onCommand: ((String, String, String, String, String) -> Void)?
+    var onApproval: ((String, String) -> Void)?
+
+    init(port: UInt16 = 23335) {
+        self.port = port
+        self.token = MobileRemoteServer.generateToken()
+    }
+
+    static func generateToken() -> String {
+        let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        return String((0..<12).map { _ in chars.randomElement()! })
+    }
+
+    func start() {
+        guard !isRunning else { return }
+        token = MobileRemoteServer.generateToken()
+        do {
+            let params = NWParameters.tcp
+            let listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
+            listener.newConnectionHandler = { [weak self] conn in
+                self?.handle(connection: conn)
+            }
+            listener.start(queue: queue)
+            self.listener = listener
+            self.isRunning = true
+        } catch {
+            NSLog("GemiGravity Mobile server failed: \(error)")
+        }
+    }
+
+    func stop() {
+        listener?.cancel()
+        listener = nil
+        isRunning = false
+    }
+
+    static func detectIPs() -> (lan: String?, tailscale: String?) {
+        var lanIP: String?
+        var tsIP: String?
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return (nil, nil) }
+        defer { freeifaddrs(ifaddr) }
+
+        var ptr: UnsafeMutablePointer<ifaddrs>? = first
+        while let p = ptr {
+            let flags = Int32(p.pointee.ifa_flags)
+            if (flags & IFF_UP) != 0, (flags & IFF_LOOPBACK) == 0,
+               let addr = p.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) {
+                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    let ip = String(cString: host)
+                    let name = String(cString: p.pointee.ifa_name)
+                    if ip.hasPrefix("100.") {
+                        tsIP = ip
+                    } else if name == "en0" || name == "en1" || lanIP == nil {
+                        lanIP = ip
+                    }
+                }
+            }
+            ptr = p.pointee.ifa_next
+        }
+        return (lanIP, tsIP)
+    }
+
+    private func sendResponse(_ status: String, contentType: String, body: Data, on connection: NWConnection) {
+        let header = "HTTP/1.1 \(status)\r\nContent-Type: \(contentType)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+        var payload = Data(header.utf8)
+        payload.append(body)
+        connection.send(content: payload, completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+
+    private func isAuthorized(requestLine: String, headers: String) -> Bool {
+        if requestLine.contains("token=\(token)") { return true }
+        for line in headers.components(separatedBy: "\r\n") {
+            if line.lowercased().hasPrefix("x-pet-token:") {
+                let val = line.dropFirst("x-pet-token:".count).trimmingCharacters(in: .whitespaces)
+                if val == token { return true }
+            }
+        }
+        return false
+    }
+
+    private func handle(connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 32768) { [weak self] data, _, _, _ in
+            guard let self = self, let data = data, let raw = String(data: data, encoding: .utf8) else {
+                connection.cancel()
+                return
+            }
+            let parts = raw.components(separatedBy: "\r\n\r\n")
+            let head = parts.first ?? ""
+            let bodyStr = parts.count > 1 ? parts[1] : ""
+            let reqLine = head.components(separatedBy: "\r\n").first ?? ""
+
+            guard self.isAuthorized(requestLine: reqLine, headers: head) else {
+                self.sendResponse("401 Unauthorized", contentType: "application/json", body: Data("{\"error\":\"unauthorized\"}".utf8), on: connection)
+                return
+            }
+
+            if reqLine.hasPrefix("GET /mobile") {
+                let htmlURL = Bundle.main.url(forResource: "mobile", withExtension: "html")
+                    ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web/mobile.html")
+                let htmlData = (try? Data(contentsOf: htmlURL)) ?? Data("<h1>mobile.html not found</h1>".utf8)
+                self.sendResponse("200 OK", contentType: "text/html; charset=utf-8", body: htmlData, on: connection)
+                return
+            }
+
+            if reqLine.hasPrefix("GET /api/status") {
+                DispatchQueue.main.async {
+                    let json = self.onGetStatus?() ?? "{}"
+                    self.queue.async {
+                        self.sendResponse("200 OK", contentType: "application/json; charset=utf-8", body: Data(json.utf8), on: connection)
+                    }
+                }
+                return
+            }
+
+            if reqLine.hasPrefix("POST /api/command") {
+                if let bData = bodyStr.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: bData) as? [String: Any],
+                   let text = obj["text"] as? String {
+                    let tid = obj["topicId"] as? String ?? ""
+                    let ttitle = obj["topicTitle"] as? String ?? ""
+                    let pid = obj["projectId"] as? String ?? ""
+                    let cwd = obj["cwd"] as? String ?? ""
+                    DispatchQueue.main.async {
+                        self.onCommand?(text, tid, ttitle, pid, cwd)
+                    }
+                }
+                self.sendResponse("200 OK", contentType: "application/json", body: Data("{\"ok\":true}".utf8), on: connection)
+                return
+            }
+
+            if reqLine.hasPrefix("POST /api/approval") {
+                if let bData = bodyStr.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: bData) as? [String: Any],
+                   let reqId = obj["requestId"] as? String,
+                   let decision = obj["decision"] as? String {
+                    DispatchQueue.main.async {
+                        self.onApproval?(reqId, decision)
+                    }
+                }
+                self.sendResponse("200 OK", contentType: "application/json", body: Data("{\"ok\":true}".utf8), on: connection)
+                return
+            }
+
+            self.sendResponse("404 Not Found", contentType: "application/json", body: Data("{\"error\":\"not_found\"}".utf8), on: connection)
+        }
+    }
+}
+
 // MARK: - App Delegate
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
@@ -318,6 +483,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var webView: PetWebView!
     private var statusItem: NSStatusItem!
     private var server: LocalHTTPServer!
+    private let mobileServer = MobileRemoteServer(port: 23335)
+    private var qrWindow: NSPanel?
     private let speech = SpeechController()
     private var eyeTimer: Timer?
     private var watchdogTimer: Timer?
@@ -329,7 +496,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var isExpanded = false
     private var preMiniOrigin: NSPoint?
     private var pendingApprovals: [String: (String) -> Void] = [:]
+    private var activeApprovalMeta: [String: String]?
     private var approvalTimers: [String: Timer] = [:]
+    private var currentStateName = "idle"
+    private var currentStateLabel = "Pronto"
+    private var lastReplyText = ""
     private let userName: String = {
         let full = NSFullUserName().trimmingCharacters(in: .whitespacesAndNewlines)
         if let first = full.split(separator: " ").first, !first.isEmpty {
@@ -597,6 +768,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                 guard let self = self else { return }
                 if let text = output, !text.isEmpty {
                     let shortTask = String(prompt.prefix(48))
+                    self.lastReplyText = text
                     self.setExpanded(true, focusWindow: false)
                     self.sendStateToWeb(state: "happy", label: "\(self.userName), terminei: \(shortTask)")
                     self.evalJS("window.GemiGravity && window.GemiGravity.showReply('\(self.jsEscape(text))');")
@@ -707,6 +879,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         let openCmd = NSMenuItem(title: "Abrir Caixa de Comando", action: #selector(openCommandFromMenu), keyEquivalent: "k")
         openCmd.target = self
         menu.addItem(openCmd)
+
+        let mobileTitle = mobileServer.isRunning ? "Celular Conectado (Ver QR Code)" : "Conectar Celular (QR Code)"
+        let mobileItem = NSMenuItem(title: mobileTitle, action: #selector(openMobileQR), keyEquivalent: "r")
+        mobileItem.target = self
+        mobileItem.state = mobileServer.isRunning ? .on : .off
+        menu.addItem(mobileItem)
         menu.addItem(.separator())
 
         let statesMenu = NSMenu()
@@ -791,9 +969,141 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             self.showApprovalPrompt(requestId: reqId, tool: tool, detail: detail, completion: completion)
         }
         server.start()
+
+        mobileServer.onGetStatus = { [weak self] in
+            guard let self = self else { return "{}" }
+            let topicsData = self.loadRecentTopicsJSON().data(using: .utf8) ?? Data("[]".utf8)
+            let topicsObj = (try? JSONSerialization.jsonObject(with: topicsData)) ?? []
+            var payload: [String: Any] = [
+                "state": self.currentStateName,
+                "label": self.currentStateLabel,
+                "userName": self.userName,
+                "topics": topicsObj,
+                "lastReply": self.lastReplyText
+            ]
+            if let meta = self.activeApprovalMeta {
+                payload["pendingApproval"] = meta
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: payload),
+               let str = String(data: data, encoding: .utf8) {
+                return str
+            }
+            return "{}"
+        }
+        mobileServer.onCommand = { [weak self] text, topicId, topicTitle, projectId, cwd in
+            guard let self = self else { return }
+            let lower = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if lower.hasPrefix("/") {
+                self.handleCommand(text)
+            } else {
+                self.executePrompt(text, topicId: topicId, topicTitle: topicTitle, projectId: projectId, cwd: cwd, attachments: [])
+            }
+        }
+        mobileServer.onApproval = { [weak self] reqId, decision in
+            self?.resolveApproval(requestId: reqId, decision: decision)
+        }
+    }
+
+    private func makeQRImage(for string: String) -> NSImage? {
+        guard let data = string.data(using: .utf8),
+              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let ciImg = filter.outputImage else { return nil }
+        let scaled = ciImg.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let img = NSImage(size: rep.size)
+        img.addRepresentation(rep)
+        return img
+    }
+
+    @objc private func openMobileQR() {
+        if !mobileServer.isRunning {
+            mobileServer.start()
+            statusItem.menu = buildMenu()
+        }
+        let ips = MobileRemoteServer.detectIPs()
+        let host = ips.lan ?? ips.tailscale ?? "127.0.0.1"
+        let url = "http://\(host):\(mobileServer.port)/mobile?token=\(mobileServer.token)"
+        let tsURL = ips.tailscale.map { "http://\($0):\(mobileServer.port)/mobile?token=\(mobileServer.token)" }
+
+        qrWindow?.close()
+        let win = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: tsURL != nil ? 415 : 385),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        win.title = "Conectar Celular — GemiGravity"
+        win.level = .floating
+        win.center()
+
+        let content = NSView(frame: win.contentView!.bounds)
+        let titleLbl = NSTextField(labelWithString: "Escaneie com a câmera do celular")
+        titleLbl.font = .boldSystemFont(ofSize: 14)
+        titleLbl.alignment = .center
+        titleLbl.frame = NSRect(x: 16, y: content.bounds.height - 36, width: 288, height: 22)
+        content.addSubview(titleLbl)
+
+        let qrView = NSImageView(frame: NSRect(x: 60, y: content.bounds.height - 246, width: 200, height: 200))
+        qrView.imageScaling = .scaleProportionallyUpOrDown
+        qrView.image = makeQRImage(for: url)
+        content.addSubview(qrView)
+
+        let urlField = NSTextField(labelWithString: url)
+        urlField.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        urlField.alignment = .center
+        urlField.isSelectable = true
+        urlField.lineBreakMode = .byTruncatingMiddle
+        urlField.frame = NSRect(x: 16, y: content.bounds.height - 278, width: 288, height: 20)
+        content.addSubview(urlField)
+
+        var btnY: CGFloat = 20
+        if let ts = tsURL {
+            let tsLbl = NSTextField(labelWithString: "Tailscale: \(ts)")
+            tsLbl.font = .monospacedSystemFont(ofSize: 9.5, weight: .regular)
+            tsLbl.textColor = .secondaryLabelColor
+            tsLbl.alignment = .center
+            tsLbl.isSelectable = true
+            tsLbl.lineBreakMode = .byTruncatingMiddle
+            tsLbl.frame = NSRect(x: 16, y: content.bounds.height - 304, width: 288, height: 18)
+            content.addSubview(tsLbl)
+        }
+
+        let copyBtn = NSButton(title: "Copiar Link", target: self, action: #selector(copyMobileURL(_:)))
+        copyBtn.bezelStyle = .rounded
+        copyBtn.frame = NSRect(x: 24, y: btnY, width: 128, height: 32)
+        copyBtn.identifier = NSUserInterfaceItemIdentifier(url)
+        content.addSubview(copyBtn)
+
+        let stopBtn = NSButton(title: "Desativar Remoto", target: self, action: #selector(stopMobileRemote))
+        stopBtn.bezelStyle = .rounded
+        stopBtn.frame = NSRect(x: 168, y: btnY, width: 128, height: 32)
+        content.addSubview(stopBtn)
+
+        win.contentView = content
+        qrWindow = win
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func copyMobileURL(_ sender: NSButton) {
+        if let url = sender.identifier?.rawValue {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url, forType: .string)
+            sender.title = "Copiado!"
+        }
+    }
+
+    @objc private func stopMobileRemote() {
+        mobileServer.stop()
+        qrWindow?.close()
+        qrWindow = nil
+        statusItem.menu = buildMenu()
     }
 
     private func showApprovalPrompt(requestId: String, tool: String, detail: String, completion: ((String) -> Void)?) {
+        activeApprovalMeta = ["requestId": requestId, "tool": tool, "detail": detail]
         if let completion = completion {
             pendingApprovals[requestId] = completion
             let timer = Timer.scheduledTimer(withTimeInterval: 24.0, repeats: false) { [weak self] _ in
@@ -807,6 +1117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     private func resolveApproval(requestId: String, decision: String) {
+        if activeApprovalMeta?["requestId"] == requestId {
+            activeApprovalMeta = nil
+        }
         approvalTimers.removeValue(forKey: requestId)?.invalidate()
         if let completion = pendingApprovals.removeValue(forKey: requestId) {
             completion(decision)
@@ -835,6 +1148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     private func sendStateToWeb(state: String, label: String?) {
+        currentStateName = state
+        currentStateLabel = label ?? state
         let escapedState = jsEscape(state)
         let escapedLabel = jsEscape((label ?? "").replacingOccurrences(of: "\n", with: " "))
         evalJS("window.GemiGravity && window.GemiGravity.setState('\(escapedState)', '\(escapedLabel)');")
@@ -903,6 +1218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     @objc private func quitApp() {
+        mobileServer.stop()
         speech.stop()
         NSApp.terminate(nil)
     }

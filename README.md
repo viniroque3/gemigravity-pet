@@ -26,6 +26,7 @@
 - **Drag-and-drop de arquivos**: arraste arquivos ou pastas diretamente sobre o pet para anexá-los ao comando (com chips removíveis e `--add-dir` automático).
 - **Aprovação interativa de comandos sensíveis**: para comandos críticos (`sudo`, `git push`, `rm -rf`, etc.), o pet exibe um card em português claro com **Autorizar** / **Negar**.
 - **Conclusão personalizada**: ao finalizar cada tarefa, o pet comemora citando seu primeiro nome e o resumo da tarefa concluída.
+- **Controle pelo celular via QR Code (`/mobile`)**: ative **Conectar Celular (QR Code)** no menu do pet para gerar um QR Code protegido por token de sessão e enviar comandos por texto/voz, escolher assunto e autorizar/negar ações direto do celular (Wi-Fi local ou Tailscale).
 - **Interações de desktop**: eye-tracking do cursor, arrastar pela tela, 3 tamanhos (Small / Medium / Large), Mini Mode (esconde na borda), Do Not Disturb (DND) e ícone na barra de menu / bandeja.
 
 ---
@@ -110,7 +111,8 @@ python3 linux/gemigravity_pet.py
 ```text
 gemigravity-pet/
 ├── web/
-│   └── pet.html                # Mascote SVG animado, caixa de comando, chips de anexos e cards
+│   ├── pet.html                # Mascote SVG animado, caixa de comando, chips de anexos e cards
+│   └── mobile.html             # Interface PWA mobile (controle remoto por texto/voz e aprovações)
 ├── Sources/
 │   └── main.swift              # App nativo macOS (AppKit + WKWebView + NWListener + Speech)
 ├── build.sh                    # Build do bundle macOS (.app) com AppIconWhite.icns
