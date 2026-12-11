@@ -151,14 +151,14 @@ class PetApp:
         low = text.strip().lower()
         local_map = {
             "/sleep": ("sleeping", ""),
-            "/happy": ("happy", f"{self.user_name}, tarefa concluída!" if self.user_name else "Tarefa concluída!"),
-            "/think": ("thinking", "Pensando..."),
-            "/work": ("working", "Executando..."),
-            "/plan": ("planning", "Elaborando plano..."),
-            "/swarm": ("swarm", "Comandando subagentes..."),
-            "/search": ("searching", "Pesquisando na web..."),
-            "/error": ("error", "Erro na tarefa"),
-            "/idle": ("idle", "Pronto"),
+            "/happy": ("happy", f"{self.user_name}, tarefa concluída!" if self.user_name else "Task completed!"),
+            "/think": ("thinking", "Thinking..."),
+            "/work": ("working", "Working..."),
+            "/plan": ("planning", "Writing plan..."),
+            "/swarm": ("swarm", "Commanding subagents..."),
+            "/search": ("searching", "Searching the web..."),
+            "/error": ("error", "Task error"),
+            "/idle": ("idle", "Ready"),
         }
         if low in local_map:
             st, lbl = local_map[low]
@@ -176,14 +176,14 @@ class PetApp:
         self.eval_js(f"window.GemiGravity && window.GemiGravity.showTopicPicker({topics}, {json.dumps(text)});")
 
     def execute_prompt(self, prompt: str, topic_id: str, topic_title: str, project_id: str, cwd: str, attachments: list) -> None:
-        self.eval_js(f"window.GemiGravity && window.GemiGravity.setState('thinking', {json.dumps(topic_title or 'Pensando...')});")
+        self.eval_js(f"window.GemiGravity && window.GemiGravity.setState('thinking', {json.dumps(topic_title or 'Thinking...')});")
 
         def worker() -> None:
             agy = shutil.which("agy") or str(pathlib.Path.home() / ".local" / "bin" / "agy")
             full_prompt = prompt
             if attachments:
                 files_block = "\n".join(f"- {p}" for p in attachments)
-                full_prompt = f"[Arquivos anexados]:\n{files_block}\n\n{prompt}"
+                full_prompt = f"[Attached files]:\n{files_block}\n\n{prompt}"
 
             args = [agy]
             if project_id and project_id != "outside-of-project":
@@ -205,11 +205,11 @@ class PetApp:
                 res = (proc.stdout or proc.stderr or "").strip()
 
             if res:
-                prefix = f"{self.user_name}, terminei: " if self.user_name else "Terminei: "
+                prefix = f"{self.user_name}, finished: " if self.user_name else "Finished: "
                 self.eval_js(f"window.GemiGravity && window.GemiGravity.setState('happy', {json.dumps(prefix + prompt[:48])});")
                 self.eval_js(f"window.GemiGravity && window.GemiGravity.showReply({json.dumps(res)});")
             else:
-                self.eval_js("window.GemiGravity && window.GemiGravity.setState('error', 'Erro ao chamar agy');")
+                self.eval_js("window.GemiGravity && window.GemiGravity.setState('error', 'Error calling agy');")
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -222,7 +222,7 @@ class PetApp:
         self.pending_approvals[req_id] = (ev, box)
         GLib.idle_add(self.resize_window, True)
         self.eval_js(
-            f"window.GemiGravity && window.GemiGravity.setState('approval', {json.dumps(f'{self.user_name}, preciso da sua autorização!')});"
+            f"window.GemiGravity && window.GemiGravity.setState('approval', {json.dumps(f'{self.user_name}, I need your approval!')});"
             f"window.GemiGravity && window.GemiGravity.showApproval({json.dumps(req_id)}, {json.dumps(tool)}, {json.dumps(detail)}, {json.dumps(self.user_name)});"
         )
         ev.wait(timeout=24.0)

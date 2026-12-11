@@ -28,20 +28,20 @@ def detect_user_name() -> str:
 USER_NAME = detect_user_name()
 
 TOOL_LABELS = {
-    "run_command": "Comando no terminal",
-    "read_file": "Lendo arquivo",
-    "edit_file": "Editando arquivo",
-    "write_file": "Salvando arquivo",
-    "search_web": "Pesquisando na web",
-    "grep_search": "Buscando no código",
-    "find_by_name": "Procurando arquivos",
-    "invoke_subagent": "Acionando subagente",
-    "browser": "Navegando na web",
+    "run_command": "Terminal command",
+    "read_file": "Reading file",
+    "edit_file": "Editing file",
+    "write_file": "Saving file",
+    "search_web": "Searching web",
+    "grep_search": "Searching code",
+    "find_by_name": "Finding files",
+    "invoke_subagent": "Launching subagent",
+    "browser": "Browsing web",
 }
 
 
 def describe_permission(tool: str, args: dict) -> tuple[str, str]:
-    tool_pt = TOOL_LABELS.get(tool, "Ação do assistente")
+    tool_label = TOOL_LABELS.get(tool, "Assistant action")
     cmd = str(args.get("CommandLine") or "").strip()
     summary = str(args.get("toolSummary") or "").strip()
 
@@ -49,38 +49,38 @@ def describe_permission(tool: str, args: dict) -> tuple[str, str]:
         actions = []
         low = cmd.lower()
         if "iconutil" in low or "appicon" in low:
-            actions.append("atualizar o ícone do app")
+            actions.append("update the app icon")
         if "build.sh" in low or "swiftc" in low:
-            actions.append("recompilar o GemiGravity Pet")
+            actions.append("rebuild GemiGravity Pet")
         if "/applications/" in low and ("cp " in low or "mv " in low):
-            actions.append("instalar em Aplicativos")
+            actions.append("install to Applications")
         if "open " in low and ".app" in low:
-            actions.append("abrir o aplicativo")
+            actions.append("launch the application")
         if "git push" in low:
-            actions.append("enviar código para o Git")
+            actions.append("push commits to Git remote")
         elif "git commit" in low:
-            actions.append("criar um commit no Git")
+            actions.append("create a Git commit")
         if "npm install" in low or "pip install" in low or "brew install" in low:
-            actions.append("instalar dependências")
+            actions.append("install dependencies")
         if "rm -rf" in low and "/applications/" not in low and "iconset" not in low:
-            actions.append("remover arquivos/pastas")
+            actions.append("delete files or folders")
         if not actions and "curl " in low:
-            actions.append("fazer uma consulta de rede")
+            actions.append("make a network request")
 
         if actions:
-            desc = "Vou " + ", ".join(actions[:-1]) + (" e " + actions[-1] if len(actions) > 1 else actions[0]) + "."
+            desc = "Will " + ", ".join(actions[:-1]) + (" and " + actions[-1] if len(actions) > 1 else actions[0]) + "."
         elif summary:
-            desc = f"Executar: {summary}"
+            desc = f"Run: {summary}"
         else:
-            first_line = cmd.splitlines()[0] if cmd else "comando no terminal"
-            desc = f"Executar no terminal: {first_line[:90]}"
-        return (tool_pt, desc)
+            first_line = cmd.splitlines()[0] if cmd else "terminal command"
+            desc = f"Run in terminal: {first_line[:90]}"
+        return (tool_label, desc)
 
     path = str(args.get("Path") or args.get("path") or "")
     if path:
         fname = pathlib.Path(path).name
-        return (tool_pt, f"Alterar o arquivo {fname}.")
-    return (tool_pt, summary or "Executar uma ação no seu computador.")
+        return (tool_label, f"Modify file {fname}.")
+    return (tool_label, summary or "Run an action on your computer.")
 
 
 def post_state(state: str, label: str = "") -> None:
@@ -179,11 +179,11 @@ def classify_tool_state(tool_call: dict) -> tuple[str, str]:
     path_str = str(args.get("Path") or args.get("path") or "").lower()
 
     if tool in ("search_web", "read_url_content", "browser"):
-        return ("searching", "Pesquisando na web...")
+        return ("searching", "Searching the web...")
     if tool in ("invoke_subagent", "send_message", "swarm", "run_workflow", "define_subagent"):
-        return ("swarm", "Comandando subagentes...")
+        return ("swarm", "Commanding subagents...")
     if tool == "update_steps" or (tool in ("write_file", "edit_file") and ("plan" in path_str or "brain/" in path_str)):
-        return ("planning", "Elaborando plano...")
+        return ("planning", "Writing plan...")
     return ("working", TOOL_LABELS.get(tool, tool))
 
 
@@ -248,9 +248,9 @@ def main() -> None:
     refresh_recent_topics(payload)
 
     if event == "SessionStart":
-        post_state("idle", f"Oi {USER_NAME}, pronto!")
+        post_state("idle", f"Hi {USER_NAME}, ready!" if USER_NAME else "Ready!")
     elif event == "PreInvocation":
-        post_state("thinking", "Pensando...")
+        post_state("thinking", "Thinking...")
     elif event == "PreToolUse":
         tool_call = payload.get("toolCall") or {}
         tool = tool_call.get("name") or "tool"
@@ -259,11 +259,11 @@ def main() -> None:
             sys.stdout.write('{"decision": "ask"}\n')
             sys.stdout.flush()
             return
-        tool_pt, detail_pt = describe_permission(tool, args)
-        decision = request_pet_permission(tool_pt, detail_pt)
+        tool_label, detail_label = describe_permission(tool, args)
+        decision = request_pet_permission(tool_label, detail_label)
         out = {"decision": decision}
         if decision == "deny":
-            out["reason"] = f"Negado por {USER_NAME} no GemiGravity Pet"
+            out["reason"] = f"Denied by {USER_NAME} in GemiGravity Pet" if USER_NAME else "Denied in GemiGravity Pet"
         sys.stdout.write(json.dumps(out) + "\n")
         sys.stdout.flush()
         return
@@ -279,11 +279,12 @@ def main() -> None:
         reason = payload.get("terminationReason", "")
         task_summary = summarize_task(payload.get("lastUserInput") or "")
         if reason == "ERROR" or payload.get("error"):
-            post_state("error", f"{USER_NAME}, erro na tarefa")
+            post_state("error", f"{USER_NAME}, task failed" if USER_NAME else "Task failed")
         elif reason == "USER_CANCELED":
-            post_state("idle", "Cancelado")
+            post_state("idle", "Canceled")
         else:
-            msg = f"{USER_NAME}, terminei: {task_summary}" if task_summary else f"{USER_NAME}, tarefa concluída!"
+            prefix = f"{USER_NAME}, finished: " if USER_NAME else "Finished: "
+            msg = f"{prefix}{task_summary}" if task_summary else (f"{USER_NAME}, task completed!" if USER_NAME else "Task completed!")
             post_state("happy", msg)
 
     sys.stdout.write("{}\n")

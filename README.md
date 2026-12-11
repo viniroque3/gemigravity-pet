@@ -5,52 +5,53 @@
 <h1 align="center">GemiGravity Pet</h1>
 
 <p align="center">
-  Um desktop pet vetorial nativo e ultraleve que funde os ícones do <strong>Gemini</strong> e <strong>Google Antigravity</strong> — reagindo em tempo real ao seu agente de código em <strong>macOS</strong>, <strong>Windows</strong> e <strong>Linux</strong>.
+  A lightweight, native vector desktop pet fusing the <strong>Gemini</strong> and <strong>Google Antigravity</strong> icons — reacting in real time to your AI coding agent on <strong>macOS</strong>, <strong>Windows</strong>, <strong>Linux</strong>, and <strong>Android</strong>.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-Swift%20%2B%20WKWebView-black" alt="macOS">
   <img src="https://img.shields.io/badge/Windows-.NET%208%20%2B%20WebView2-0078D6" alt="Windows">
   <img src="https://img.shields.io/badge/Linux-GTK3%20%2B%20WebKit2GTK-FCC624" alt="Linux">
+  <img src="https://img.shields.io/badge/Android-Native%20APK-3DDC84" alt="Android">
   <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License">
 </p>
 
 ---
 
-## Recursos
+## Features
 
-- **Visual vetorial nítido em Retina**: SVG animado com corpo delta-arco Antigravity, estrela Gemini de 4 pontas e órbita 3D real (bolinhas passam por trás e pela frente do mascote).
-- **10 animações em tempo real**: conectadas aos lifecycle hooks nativos do Google Antigravity (`~/.gemini/config/hooks.json`).
-- **Caixa de comando arredondada + Microfone**: clique no pet para abrir uma barra estilo Spotlight, digitar ou ditar comandos por voz (reconhecimento nativo do sistema) e enviar direto ao `agy`.
-- **Seletor dos 2 assuntos mais recentes**: antes de executar um prompt, escolha entre as 2 conversas mais recentes do Antigravity ou clique em **+ Abrir novo assunto**.
-- **Drag-and-drop de arquivos**: arraste arquivos ou pastas diretamente sobre o pet para anexá-los ao comando (com chips removíveis e `--add-dir` automático).
-- **Aprovação interativa de comandos sensíveis**: para comandos críticos (`sudo`, `git push`, `rm -rf`, etc.), o pet exibe um card em português claro com **Autorizar** / **Negar**.
-- **Conclusão personalizada**: ao finalizar cada tarefa, o pet comemora citando seu primeiro nome e o resumo da tarefa concluída.
-- **Controle pelo celular via QR Code (`/mobile`)**: ative **Conectar Celular (QR Code)** no menu do pet para gerar um QR Code protegido por token de sessão e enviar comandos por texto/voz, escolher assunto e autorizar/negar ações direto do celular (Wi-Fi local ou Tailscale).
-- **Interações de desktop**: eye-tracking do cursor, arrastar pela tela, 3 tamanhos (Small / Medium / Large), Mini Mode (esconde na borda), Do Not Disturb (DND) e ícone na barra de menu / bandeja.
+- **Crisp Retina Vector Artwork**: Animated SVG combining the Antigravity delta-arch body, Gemini 4-point sparkle crown, and true 3D depth-sorted orbital particles (passing behind and in front of the mascot).
+- **10 Real-Time Animated States**: Driven directly by Google Antigravity lifecycle hooks (`~/.gemini/config/hooks.json`).
+- **Rounded Command Bar + Native Voice**: Click the pet to open a Spotlight-style rounded input pill, type or dictate commands using native OS speech recognition, and dispatch prompts straight to `agy`.
+- **2 Most Recent Topics Picker**: Before running a prompt, pick one of your 2 most recent active Antigravity conversations or click **+ Open new topic**.
+- **Native File Drag-and-Drop**: Drag files or folders onto the pet to attach them as removable chips and automatically grant workspace access via `--add-dir`.
+- **Interactive Approval Cards**: Potentially destructive commands (`sudo`, `git push`, `rm -rf`, etc.) pop up a plain-English **Allow / Deny** card right above the pet without interrupting routine builds.
+- **Personalized Task Completion**: Announces your first name and a short summary of the finished task when a turn completes.
+- **Mobile Remote Control (QR Code + Native Android APK)**: Opt-in token-protected `/mobile` web app with native QR Code pairing, Bonjour/mDNS (`_gemigravity._tcp`) auto-discovery, and a native Android app featuring background notifications with direct **Allow / Deny** action buttons.
+- **Desktop Polish**: Real-time cursor eye tracking, smooth dragging, 3 sizes (Small / Medium / Large), Mini Mode (edge peek), Do Not Disturb (DND), and menu bar / system tray controls.
 
 ---
 
-## Galeria de Animações
+## Animation Gallery
 
-| Estado | Preview | Quando aparece | Comando rápido |
+| State | Preview | Trigger | Quick Command |
 | :--- | :---: | :--- | :--- |
-| **Idle** | <img src="docs/previews/state-idle.gif" width="96" alt="Idle"> | Flutuando em antigravidade, seguindo o cursor com os olhos e piscando naturalmente | `/idle` |
-| **Thinking** | <img src="docs/previews/state-thinking.gif" width="96" alt="Thinking"> | `PreInvocation` — segura um martelinho batendo de um lado para o outro com faíscas | `/think` |
-| **Working** | <img src="docs/previews/state-working.gif" width="96" alt="Working"> | `PostToolUse` — executando ferramentas (comandos, leitura/edição de arquivos) | `/work` |
-| **Planning** | <img src="docs/previews/state-planning.gif" width="96" alt="Planning"> | Elaborando plano de implementação — prancheta blueprint com checklist e lápis desenhando | `/plan` |
-| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.gif" width="96" alt="Swarm"> | Comandando subagentes — batuta de maestro + 3 mini-agentes com capacetes amarelos de construtor | `/swarm` |
-| **Searching Web** | <img src="docs/previews/state-searching.gif" width="96" alt="Searching"> | Pesquisando na internet — globo wireframe com radar + lupa escaneando | `/search` |
-| **Needs Approval** | <img src="docs/previews/state-approval.gif" width="96" alt="Approval"> | Comando sensível — escudo âmbar piscando + card interativo **Autorizar / Negar** | `/approval` |
-| **Happy** | <img src="docs/previews/state-happy.gif" width="96" alt="Happy"> | `Stop` — comemora com salto duplo, confetes e aviso personalizado da tarefa concluída | `/happy` |
-| **Error** | <img src="docs/previews/state-error.gif" width="96" alt="Error"> | Falha em ferramenta — olhos `X X`, vibração e triângulo de alerta vermelho piscando | `/error` |
-| **Sleeping** | <img src="docs/previews/state-sleeping.gif" width="96" alt="Sleeping"> | 60s de inatividade — olhos fechados e letras `z Z Z` subindo acima da cabeça | `/sleep` |
+| **Idle** | <img src="docs/previews/state-idle.gif" width="96" alt="Idle"> | Levitating smoothly, tracking your cursor with its eyes, and blinking naturally | `/idle` |
+| **Thinking** | <img src="docs/previews/state-thinking.gif" width="96" alt="Thinking"> | `PreInvocation` — swings a little mallet side to side with impact sparks | `/think` |
+| **Working** | <img src="docs/previews/state-working.gif" width="96" alt="Working"> | `PostToolUse` — running tools (commands, reading/editing files) | `/work` |
+| **Planning** | <img src="docs/previews/state-planning.gif" width="96" alt="Planning"> | Writing an implementation plan — blueprint clipboard with animated checklist & sketching pencil | `/plan` |
+| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.gif" width="96" alt="Swarm"> | Orchestrating subagents — conductor baton + 3 tiny builder subagents wearing yellow hard hats | `/swarm` |
+| **Searching Web** | <img src="docs/previews/state-searching.gif" width="96" alt="Searching"> | Web research — wireframe globe with pulsing radar + sweeping magnifying glass | `/search` |
+| **Needs Approval** | <img src="docs/previews/state-approval.gif" width="96" alt="Approval"> | Sensitive command — blinking amber shield + interactive **Allow / Deny** card | `/approval` |
+| **Happy** | <img src="docs/previews/state-happy.gif" width="96" alt="Happy"> | `Stop` — joyful double hop, sparkles, and personalized task completion notice | `/happy` |
+| **Error** | <img src="docs/previews/state-error.gif" width="96" alt="Error"> | Tool failure — `X X` eyes, shake, and blinking red alert triangle above head | `/error` |
+| **Sleeping** | <img src="docs/previews/state-sleeping.gif" width="96" alt="Sleeping"> | 60s of inactivity — closed eyes and floating `z Z Z` rising above head | `/sleep` |
 
 ---
 
-## Instalação por Sistema Operacional
+## Installation
 
-### 1. Conectar os Hooks do Antigravity (todos os sistemas)
+### 1. Register Antigravity Lifecycle Hooks (All Platforms)
 
 ```bash
 git clone https://github.com/viniroque3/gemigravity-pet.git
@@ -58,13 +59,13 @@ cd gemigravity-pet
 python3 scripts/install-hooks.py
 ```
 
-O instalador preserva quaisquer hooks existentes em `~/.gemini/config/hooks.json` e adiciona apenas o bloco `"gemigravity-pet"`.
+The installer safely merges `"gemigravity-pet"` into `~/.gemini/config/hooks.json` without overwriting any existing hooks.
 
 ---
 
-### macOS (Nativo Swift + AppKit + WKWebView)
+### macOS (Native Swift + AppKit + WKWebView)
 
-**Pré-requisitos:** macOS 13+, Xcode Command Line Tools (`swiftc`), Python 3.
+**Requirements:** macOS 13+, Xcode Command Line Tools (`swiftc`), Python 3.
 
 ```bash
 chmod +x build.sh
@@ -73,13 +74,13 @@ cp -R dist/GemiGravityPet.app /Applications/GemiGravityPet.app
 open /Applications/GemiGravityPet.app
 ```
 
-> Na primeira vez que usar o microfone, o macOS solicitará permissão de **Microfone** e **Reconhecimento de Fala**.
+> On first microphone use, macOS will prompt for **Microphone** and **Speech Recognition** permissions.
 
 ---
 
 ### Windows (.NET 8 + WinForms + WebView2)
 
-**Pré-requisitos:** Windows 10/11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Microsoft Edge WebView2 Runtime (já incluso no Windows 11).
+**Requirements:** Windows 10/11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).
 
 ```powershell
 .\windows\build.ps1
@@ -90,13 +91,13 @@ open /Applications/GemiGravityPet.app
 
 ### Linux (GTK3 + WebKit2GTK)
 
-**Pré-requisitos (Debian/Ubuntu):**
+**Requirements (Debian/Ubuntu):**
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
 ```
 
-**Instalar e executar:**
+**Install & run:**
 
 ```bash
 chmod +x linux/install.sh
@@ -106,57 +107,78 @@ python3 linux/gemigravity_pet.py
 
 ---
 
-## Arquitetura
+### Android (Native APK)
+
+**Requirements:** JDK 21, Android SDK 34.
+
+```bash
+cd android
+./gradlew assembleRelease
+# Output: android/app/build/outputs/apk/release/app-release.apk
+```
+
+1. On your Mac, right-click the pet (or menu bar `✦`) → **Connect Phone (QR Code)**.
+2. Open **GemiGravity Pet** on Android — it auto-discovers your Mac on Wi-Fi via mDNS (`_gemigravity._tcp`), or paste the pairing link once.
+3. Enjoy real-time animations, native voice dictation, and lock-screen notifications with **Allow / Deny** actions.
+
+---
+
+## Architecture
 
 ```text
 gemigravity-pet/
 ├── web/
-│   ├── pet.html                # Mascote SVG animado, caixa de comando, chips de anexos e cards
-│   └── mobile.html             # Interface PWA mobile (controle remoto por texto/voz e aprovações)
+│   ├── pet.html                # Desktop animated SVG pet, command bar, attachments & cards
+│   └── mobile.html             # Mobile PWA remote control UI
 ├── Sources/
-│   └── main.swift              # App nativo macOS (AppKit + WKWebView + NWListener + Speech)
-├── build.sh                    # Build do bundle macOS (.app) com AppIconWhite.icns
+│   └── main.swift              # Native macOS app (AppKit + WKWebView + NWListener + Speech + QR)
+├── build.sh                    # Builds macOS .app bundle with AppIconWhite.icns
 ├── windows/
-│   ├── GemiGravityPet.csproj   # Projeto .NET 8 Windows
-│   ├── Program.cs              # App nativo Windows (WinForms + WebView2 + HttpListener + Speech)
-│   └── build.ps1               # Build single-file Windows (.exe)
+│   ├── GemiGravityPet.csproj   # .NET 8 Windows project
+│   ├── Program.cs              # Native Windows app (WinForms + WebView2 + HttpListener + Speech)
+│   └── build.ps1               # Builds single-file Windows .exe
 ├── linux/
-│   ├── gemigravity_pet.py      # App nativo Linux (GTK3 + WebKit2GTK + ThreadingHTTPServer)
-│   └── install.sh              # Instala atalho .desktop no Linux
+│   ├── gemigravity_pet.py      # Native Linux app (GTK3 + WebKit2GTK + ThreadingHTTPServer)
+│   └── install.sh              # Installs Linux .desktop launcher
+├── android/
+│   └── app/                    # Native Android app (NsdManager mDNS + Foreground Notifications + Voice)
 ├── hook/
-│   └── agy-pet-hook.py         # Adaptador de lifecycle hooks do Google Antigravity
+│   └── agy-pet-hook.py         # Google Antigravity lifecycle hook adapter
 ├── scripts/
-│   └── install-hooks.py        # Registrador automático e seguro para ~/.gemini/config/hooks.json
+│   └── install-hooks.py        # Safe cross-platform hooks.json installer
 ├── assets/
-│   ├── app-icon.svg            # Arte vetorial do ícone (fundo branco)
-│   └── app-icon-1024.png       # Ícone 1024×1024
-├── docs/previews/              # GIFs animados das 10 animações
-└── .github/workflows/
-    └── release.yml             # CI multiplataforma (macOS, Windows e Linux)
+│   ├── app-icon.svg            # White-background vector app icon
+│   ├── app-icon-1024.png       # 1024×1024 PNG icon
+│   └── AppIconWhite.icns       # macOS Retina iconset
+├── docs/
+│   ├── previews/               # Animated GIF previews for all 10 states
+│   └── ci-release-template.yml # Cross-platform GitHub Actions template
+└── LICENSE
 ```
 
 ---
 
-## API HTTP Local (`127.0.0.1:23334`)
+## Local HTTP API (`127.0.0.1:23334`)
 
-O pet roda um servidor HTTP apenas em `localhost` (nunca exposto na rede):
+The local hook server listens exclusively on `localhost`:
 
-- `GET /health` — verifica se o pet está ativo.
-- `POST /state` — atualiza o estado em tempo real:
+- `GET /health` — returns `{"status":"ok","app":"gemigravity-pet"}`.
+- `POST /state` — updates the live animation state:
   ```json
-  { "state": "planning", "label": "Elaborando plano..." }
+  { "state": "planning", "label": "Writing implementation plan..." }
   ```
-- `POST /permission` — exibe o card de autorização e aguarda a decisão (`allow`, `deny` ou `ask`):
+- `POST /permission` — displays the approval card and waits for a decision (`allow`, `deny`, or `ask`):
   ```json
-  { "tool": "Comando no terminal", "detail": "Vou enviar código para o Git." }
+  { "tool": "Terminal command", "detail": "Push commits to Git remote." }
   ```
 
-## Privacidade & Segurança
+## Privacy & Security
 
-- Nenhum token, chave de API ou dado pessoal é salvo no repositório.
-- O servidor HTTP escuta exclusivamente em `127.0.0.1`.
-- Comandos de rotina não são bloqueados; apenas padrões potencialmente destrutivos acionam o card interativo de autorização.
+- Zero tokens, API keys, or personal paths are stored in this repository.
+- The default hook server binds strictly to `127.0.0.1`.
+- Mobile remote access (port `23335`) is **opt-in** and protected by a fresh per-session random token.
+- Routine commands pass through uninterrupted; only potentially destructive patterns trigger interactive pet approval.
 
-## Licença
+## License
 
 [MIT](LICENSE)

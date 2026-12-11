@@ -122,7 +122,7 @@ final class PetWebView: WKWebView {
 // MARK: - Native macOS Speech-to-Text Controller
 
 final class SpeechController {
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")) ?? SFSpeechRecognizer()
+    private let speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer()
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -145,7 +145,7 @@ final class SpeechController {
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 guard authStatus == .authorized else {
-                    self.onError?("Permita Reconhecimento de Voz nos Ajustes do macOS")
+                    self.onError?("Allow Speech Recognition in macOS Settings")
                     return
                 }
                 AVCaptureDevice.requestAccess(for: .audio) { granted in
@@ -153,7 +153,7 @@ final class SpeechController {
                         if granted {
                             self.startRecording()
                         } else {
-                            self.onError?("Permita acesso ao Microfone nos Ajustes do macOS")
+                            self.onError?("Allow Microphone access in macOS Settings")
                         }
                     }
                 }
@@ -164,7 +164,7 @@ final class SpeechController {
     private func startRecording() {
         stop()
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
-            onError?("Reconhecimento de voz indisponível")
+            onError?("Speech recognition unavailable")
             return
         }
 
@@ -183,7 +183,7 @@ final class SpeechController {
         do {
             try audioEngine.start()
         } catch {
-            onError?("Erro ao iniciar microfone")
+            onError?("Failed to start microphone")
             stop()
             return
         }
@@ -504,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var activeApprovalMeta: [String: String]?
     private var approvalTimers: [String: Timer] = [:]
     private var currentStateName = "idle"
-    private var currentStateLabel = "Pronto"
+    private var currentStateLabel = "Ready"
     private var lastReplyText = ""
     private let userName: String = {
         let full = NSFullUserName().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -717,15 +717,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             return
         case "/plan", "planejar", "plan":
             setExpanded(false, focusWindow: false)
-            sendStateToWeb(state: "planning", label: "Elaborando plano...")
+            sendStateToWeb(state: "planning", label: "Writing plan...")
             return
         case "/swarm", "subagentes", "swarm":
             setExpanded(false, focusWindow: false)
-            sendStateToWeb(state: "swarm", label: "Comandando subagentes...")
+            sendStateToWeb(state: "swarm", label: "Commanding subagents...")
             return
         case "/search", "pesquisar", "search":
             setExpanded(false, focusWindow: false)
-            sendStateToWeb(state: "searching", label: "Pesquisando na web...")
+            sendStateToWeb(state: "searching", label: "Searching the web...")
             return
         case "/approval", "autorizar", "approval":
             showApprovalPrompt(requestId: "demo-\(UUID().uuidString)", tool: "run_command", detail: "npm run deploy --prod", completion: nil)
@@ -736,7 +736,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             return
         case "/idle", "acordar", "idle":
             setExpanded(false, focusWindow: false)
-            sendStateToWeb(state: "idle", label: "Pronto")
+            sendStateToWeb(state: "idle", label: "Ready")
             return
         case "/mini", "mini":
             setExpanded(false, focusWindow: false)
@@ -757,7 +757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     private func executePrompt(_ prompt: String, topicId: String, topicTitle: String, projectId: String, cwd: String, attachments: [String] = []) {
-        let targetLabel = topicTitle.isEmpty ? "Novo assunto" : topicTitle
+        let targetLabel = topicTitle.isEmpty ? "New topic" : topicTitle
         sendStateToWeb(state: "thinking", label: targetLabel)
 
         let fullPrompt: String
@@ -765,7 +765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             fullPrompt = prompt
         } else {
             let list = attachments.map { "- \($0)" }.joined(separator: "\n")
-            fullPrompt = "[Arquivos anexados]:\n\(list)\n\n\(prompt)"
+            fullPrompt = "[Attached files]:\n\(list)\n\n\(prompt)"
         }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -776,10 +776,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                     let shortTask = String(prompt.prefix(48))
                     self.lastReplyText = text
                     self.setExpanded(true, focusWindow: false)
-                    self.sendStateToWeb(state: "happy", label: "\(self.userName), terminei: \(shortTask)")
+                    self.sendStateToWeb(state: "happy", label: "\(self.userName), finished: \(shortTask)")
                     self.evalJS("window.GemiGravity && window.GemiGravity.showReply('\(self.jsEscape(text))');")
                 } else {
-                    self.sendStateToWeb(state: "error", label: "\(self.userName), deu erro ao chamar agy")
+                    self.sendStateToWeb(state: "error", label: "\(self.userName), error calling agy")
                 }
             }
         }
@@ -796,7 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
 
     private func runAgyPrompt(_ prompt: String, topicId: String, projectId: String, cwd: String, attachments: [String] = []) -> String? {
         guard let agyPath = resolveAgyPath() else {
-            return "CLI agy não encontrada no PATH (~/.local/bin/agy)."
+            return "agy CLI not found in PATH (~/.local/bin/agy)."
         }
 
         func invoke(args: [String]) -> (Int32, String, String) {
@@ -882,11 +882,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         titleItem.isEnabled = false
         menu.addItem(titleItem)
 
-        let openCmd = NSMenuItem(title: "Abrir Caixa de Comando", action: #selector(openCommandFromMenu), keyEquivalent: "k")
+        let openCmd = NSMenuItem(title: "Open Command Bar", action: #selector(openCommandFromMenu), keyEquivalent: "k")
         openCmd.target = self
         menu.addItem(openCmd)
 
-        let mobileTitle = mobileServer.isRunning ? "Celular Conectado (Ver QR Code)" : "Conectar Celular (QR Code)"
+        let mobileTitle = mobileServer.isRunning ? "Phone Connected (Show QR Code)" : "Connect Phone (QR Code)"
         let mobileItem = NSMenuItem(title: mobileTitle, action: #selector(openMobileQR), keyEquivalent: "r")
         mobileItem.target = self
         mobileItem.state = mobileServer.isRunning ? .on : .off
@@ -898,11 +898,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             ("Idle", "idle", ""),
             ("Thinking (Hammer)", "thinking", "Thinking..."),
             ("Working", "working", "run_command"),
-            ("Planning", "planning", "Elaborando plano..."),
-            ("Subagents (Swarm)", "swarm", "Comandando subagentes..."),
-            ("Searching Web", "searching", "Pesquisando na web..."),
-            ("Needs Approval", "approval", "\(userName), preciso da sua autorização!"),
-            ("Happy", "happy", "\(userName), terminei: tarefa concluída!"),
+            ("Planning", "planning", "Writing plan..."),
+            ("Subagents (Swarm)", "swarm", "Commanding subagents..."),
+            ("Searching Web", "searching", "Searching the web..."),
+            ("Needs Approval", "approval", "\(userName), I need your approval!"),
+            ("Happy", "happy", "\(userName), task completed!"),
             ("Error", "error", "Tool error"),
             ("Sleeping", "sleeping", "")
         ] {
@@ -932,7 +932,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         miniItem.state = miniMode ? .on : .off
         menu.addItem(miniItem)
 
-        let approvalsItem = NSMenuItem(title: "Aprovações pelo Pet", action: #selector(togglePetApprovals), keyEquivalent: "a")
+        let approvalsItem = NSMenuItem(title: "Pet Approvals", action: #selector(togglePetApprovals), keyEquivalent: "a")
         approvalsItem.target = self
         approvalsItem.state = petApprovalsEnabled ? .on : .off
         menu.addItem(approvalsItem)
@@ -1083,12 +1083,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             backing: .buffered,
             defer: false
         )
-        win.title = "Conectar Celular — GemiGravity"
+        win.title = "Connect Phone — GemiGravity"
         win.level = .floating
         win.center()
 
         let content = NSView(frame: win.contentView!.bounds)
-        let titleLbl = NSTextField(labelWithString: "Escaneie com a câmera do celular")
+        let titleLbl = NSTextField(labelWithString: "Scan with your phone camera")
         titleLbl.font = .boldSystemFont(ofSize: 14)
         titleLbl.alignment = .center
         titleLbl.frame = NSRect(x: 16, y: content.bounds.height - 36, width: 288, height: 22)
@@ -1119,13 +1119,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             content.addSubview(tsLbl)
         }
 
-        let copyBtn = NSButton(title: "Copiar Link", target: self, action: #selector(copyMobileURL(_:)))
+        let copyBtn = NSButton(title: "Copy Link", target: self, action: #selector(copyMobileURL(_:)))
         copyBtn.bezelStyle = .rounded
         copyBtn.frame = NSRect(x: 24, y: btnY, width: 128, height: 32)
         copyBtn.identifier = NSUserInterfaceItemIdentifier(url)
         content.addSubview(copyBtn)
 
-        let stopBtn = NSButton(title: "Desativar Remoto", target: self, action: #selector(stopMobileRemote))
+        let stopBtn = NSButton(title: "Disable Remote", target: self, action: #selector(stopMobileRemote))
         stopBtn.bezelStyle = .rounded
         stopBtn.frame = NSRect(x: 168, y: btnY, width: 128, height: 32)
         content.addSubview(stopBtn)
@@ -1140,7 +1140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         if let url = sender.identifier?.rawValue {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url, forType: .string)
-            sender.title = "Copiado!"
+            sender.title = "Copied!"
         }
     }
 
@@ -1161,7 +1161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             approvalTimers[requestId] = timer
         }
         setExpanded(true, focusWindow: true)
-        sendStateToWeb(state: "approval", label: "\(userName), preciso da sua autorização!")
+        sendStateToWeb(state: "approval", label: "\(userName), I need your approval!")
         evalJS("window.GemiGravity && window.GemiGravity.showApproval('\(jsEscape(requestId))', '\(jsEscape(tool))', '\(jsEscape(detail))', '\(jsEscape(userName))');")
     }
 
@@ -1176,9 +1176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         evalJS("window.GemiGravity && window.GemiGravity.hideApproval();")
         setExpanded(false, focusWindow: false)
         if decision == "allow" {
-            sendStateToWeb(state: "working", label: "Autorizado!")
+            sendStateToWeb(state: "working", label: "Allowed!")
         } else if decision == "deny" {
-            sendStateToWeb(state: "idle", label: "Negado")
+            sendStateToWeb(state: "idle", label: "Denied")
         } else {
             sendStateToWeb(state: "idle", label: nil)
         }

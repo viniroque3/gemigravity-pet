@@ -172,8 +172,8 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
-                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale seu comando para o GemiGravity...");
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your command for GemiGravity...");
                 try {
                     startActivityForResult(intent, REQ_VOICE);
                 } catch (Exception ignored) {}

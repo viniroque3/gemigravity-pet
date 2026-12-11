@@ -90,13 +90,13 @@ public sealed class PetForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add("GemiGravity Pet").Enabled = false;
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Abrir Caixa de Comando", null, (_, _) => EvalJS("window.GemiGravity && window.GemiGravity.setCommandBarOpen(true);"));
+        menu.Items.Add("Open Command Bar", null, (_, _) => EvalJS("window.GemiGravity && window.GemiGravity.setCommandBarOpen(true);"));
         menu.Items.Add("Do Not Disturb", null, (s, _) =>
         {
             _dnd = !_dnd;
             if (s is ToolStripMenuItem item) item.Checked = _dnd;
         });
-        menu.Items.Add("Aprovações pelo Pet", null, (s, _) =>
+        menu.Items.Add("Pet Approvals", null, (s, _) =>
         {
             _approvalsEnabled = !_approvalsEnabled;
             if (s is ToolStripMenuItem item) item.Checked = _approvalsEnabled;
@@ -205,9 +205,9 @@ public sealed class PetForm : Form
 
     private void RunAgy(string prompt, string topicId, string projectId, string cwd, List<string> attachments)
     {
-        EvalJS("window.GemiGravity && window.GemiGravity.setState('thinking', 'Pensando...');");
+        EvalJS("window.GemiGravity && window.GemiGravity.setState('thinking', 'Thinking...');");
         var fullPrompt = attachments.Count > 0
-            ? $"[Arquivos anexados]:\n{string.Join("\n", attachments.Select(a => $"- {a}"))}\n\n{prompt}"
+            ? $"[Attached files]:\n{string.Join("\n", attachments.Select(a => $"- {a}"))}\n\n{prompt}"
             : prompt;
 
         var psi = new ProcessStartInfo("agy")
@@ -237,13 +237,13 @@ public sealed class PetForm : Form
             proc.WaitForExit();
             if (!string.IsNullOrEmpty(output))
             {
-                EvalJS($"window.GemiGravity && window.GemiGravity.setState('happy', {JsonSerializer.Serialize($"{_userName}, terminei: {prompt[..Math.Min(48, prompt.Length)]}")});");
+                EvalJS($"window.GemiGravity && window.GemiGravity.setState('happy', {JsonSerializer.Serialize($"{_userName}, finished: {prompt[..Math.Min(48, prompt.Length)]}")});");
                 EvalJS($"window.GemiGravity && window.GemiGravity.showReply({JsonSerializer.Serialize(output)});");
                 return;
             }
         }
         catch { }
-        EvalJS("window.GemiGravity && window.GemiGravity.setState('error', 'Erro ao chamar agy');");
+        EvalJS("window.GemiGravity && window.GemiGravity.setState('error', 'Error calling agy');");
     }
 
     private void StartHttpServer()
@@ -294,7 +294,7 @@ public sealed class PetForm : Form
                     var tcs = new TaskCompletionSource<string>();
                     _approvals[reqId] = tcs;
                     BeginInvoke(() => SetExpanded(true));
-                    EvalJS($"window.GemiGravity && window.GemiGravity.setState('approval', {JsonSerializer.Serialize($"{_userName}, preciso da sua autorização!")});");
+                    EvalJS($"window.GemiGravity && window.GemiGravity.setState('approval', {JsonSerializer.Serialize($"{_userName}, I need your approval!")});");
                     EvalJS($"window.GemiGravity && window.GemiGravity.showApproval({JsonSerializer.Serialize(reqId)}, {JsonSerializer.Serialize(tool)}, {JsonSerializer.Serialize(detail)}, {JsonSerializer.Serialize(_userName)});");
                     var winner = await Task.WhenAny(tcs.Task, Task.Delay(24000));
                     var decision = winner == tcs.Task ? tcs.Task.Result : "ask";

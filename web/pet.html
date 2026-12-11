@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
@@ -1495,15 +1495,15 @@
   <div id="stage">
     <!-- Reply Card -->
     <div id="reply-card">
-      <button id="reply-close" title="Fechar">×</button>
+      <button id="reply-close" title="Close">×</button>
       <span id="reply-text"></span>
     </div>
 
     <!-- Topic Picker Card (2 most recent active topics) -->
     <div id="topic-picker">
       <div class="picker-header">
-        <span>Enviar para qual assunto?</span>
-        <button id="picker-close" class="picker-close" title="Cancelar (Esc)">×</button>
+        <span>Send to which topic?</span>
+        <button id="picker-close" class="picker-close" title="Cancel (Esc)">×</button>
       </div>
       <div id="topic-list" class="topic-list"></div>
     </div>
@@ -1511,14 +1511,14 @@
     <!-- Approval Card (Needs User Authorization) -->
     <div id="approval-card">
       <div class="approval-header">
-        <span id="approval-title" class="approval-title">Preciso da sua autorização</span>
-        <button id="approval-defer" class="picker-close" title="Responder no Antigravity">×</button>
+        <span id="approval-title" class="approval-title">Approval needed</span>
+        <button id="approval-defer" class="picker-close" title="Answer in Antigravity">×</button>
       </div>
       <div id="approval-tool" class="approval-tool">run_command</div>
       <div id="approval-detail" class="approval-detail"></div>
       <div class="approval-actions">
-        <button id="approval-deny" class="approval-btn approval-deny">Negar</button>
-        <button id="approval-allow" class="approval-btn approval-allow">Autorizar</button>
+        <button id="approval-deny" class="approval-btn approval-deny">Deny</button>
+        <button id="approval-allow" class="approval-btn approval-allow">Allow</button>
       </div>
     </div>
 
@@ -1527,9 +1527,9 @@
 
     <!-- Rounded Command Input Bar -->
     <div id="cmd-bar">
-      <input id="cmd-input" type="text" placeholder="Comando para o Antigravity..." autocomplete="off"
+      <input id="cmd-input" type="text" placeholder="Command for Antigravity..." autocomplete="off"
         spellcheck="false" />
-      <button id="mic-btn" class="cmd-btn" title="Falar comando (Microfone)">
+      <button id="mic-btn" class="cmd-btn" title="Speak command (Microphone)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
           stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
@@ -1537,7 +1537,7 @@
           <line x1="12" y1="19" x2="12" y2="22" />
         </svg>
       </button>
-      <button id="send-btn" class="cmd-btn" title="Enviar comando (Enter)">
+      <button id="send-btn" class="cmd-btn" title="Send command (Enter)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
           stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 19V5" />
@@ -2012,7 +2012,7 @@
       micListening = !!listening;
       micBtn.classList.toggle('active', micListening);
       cmdBar.classList.toggle('listening', micListening);
-      cmdInput.placeholder = micListening ? 'Ouvindo você...' : 'Comando para o Antigravity...';
+      cmdInput.placeholder = micListening ? 'Listening...' : 'Command for Antigravity...';
     }
 
     function setTranscript(text, isFinal) {
@@ -2047,7 +2047,7 @@
         const chip = document.createElement('div');
         chip.className = 'attach-chip';
         chip.title = fullPath;
-        chip.innerHTML = `<span class="attach-name"></span><button class="attach-remove" title="Remover">×</button>`;
+        chip.innerHTML = `<span class="attach-name"></span><button class="attach-remove" title="Remove">×</button>`;
         chip.querySelector('.attach-name').textContent = `📄 ${name}`;
         chip.querySelector('.attach-remove').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -2061,7 +2061,7 @@
     function setDragOver(over) {
       body.classList.toggle('drag-over', !!over);
       if (over) {
-        showBubble('Solte o arquivo para anexar', 0);
+        showBubble('Drop file to attach', 0);
       } else if (!cmdOpen && !pickerOpen) {
         bubble.classList.remove('visible');
       }
@@ -2110,7 +2110,7 @@
       currentTopics.forEach((t, idx) => {
         const btn = document.createElement('button');
         btn.className = 'topic-item';
-        const sub = t.cwd ? t.cwd.split('/').filter(Boolean).pop() : (t.projectId && t.projectId !== 'outside-of-project' ? t.projectId : 'Assunto recente');
+        const sub = t.cwd ? t.cwd.split('/').filter(Boolean).pop() : (t.projectId && t.projectId !== 'outside-of-project' ? t.projectId : 'Recent topic');
         btn.innerHTML = `
         <span class="topic-key">${idx + 1}</span>
         <span class="topic-meta">
@@ -2119,7 +2119,7 @@
         </span>
         ${t.running ? '<span class="topic-live" title="Ativo"></span>' : ''}
       `;
-        btn.querySelector('.topic-title').textContent = t.title || 'Sem título';
+        btn.querySelector('.topic-title').textContent = t.title || 'Untitled';
         btn.querySelector('.topic-sub').textContent = sub;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -2139,8 +2139,8 @@
       newBtn.innerHTML = `
       <span class="topic-key">+</span>
       <span class="topic-meta">
-        <div class="topic-title">Abrir novo assunto</div>
-        <div class="topic-sub">Nova conversa com este comando</div>
+        <div class="topic-title">Open new topic</div>
+        <div class="topic-sub">Start a new conversation with this command</div>
       </span>
     `;
       newBtn.addEventListener('click', (e) => {
@@ -2235,9 +2235,9 @@
 
     function showApproval(reqId, tool, detail, userName) {
       activeApprovalId = reqId || '';
-      approvalTitle.textContent = userName ? `${userName}, preciso da sua autorização` : 'Preciso da sua autorização';
+      approvalTitle.textContent = userName ? `${userName}, I need your approval` : 'Approval needed';
       approvalTool.textContent = tool || 'tool';
-      approvalDetail.textContent = detail || 'Ação requer aprovação';
+      approvalDetail.textContent = detail || 'Action requires approval';
       body.classList.add('approval-open');
       approvalCard.classList.add('visible');
     }
@@ -2273,15 +2273,15 @@
       } else if (next === 'working') {
         showBubble(label || 'Running tool...', 0);
       } else if (next === 'planning') {
-        showBubble(label || 'Elaborando plano...', 0);
+        showBubble(label || 'Writing plan...', 0);
       } else if (next === 'swarm') {
-        showBubble(label || 'Comandando subagentes...', 0);
+        showBubble(label || 'Commanding subagents...', 0);
       } else if (next === 'searching') {
-        showBubble(label || 'Pesquisando na web...', 0);
+        showBubble(label || 'Searching the web...', 0);
       } else if (next === 'approval') {
-        showBubble(label || 'Preciso da sua autorização!', 0);
+        showBubble(label || 'Approval needed!', 0);
       } else if (next === 'happy') {
-        showBubble(label || 'Tarefa concluída!', durationMs || 7500);
+        showBubble(label || 'Task completed!', durationMs || 7500);
         idleResetTimer = setTimeout(() => setState('idle'), durationMs || 7600);
       } else if (next === 'error') {
         showBubble(label || 'Tool error', 4500);
@@ -2373,7 +2373,7 @@
       showTopicPicker
     };
 
-    showBubble('Pronto', 2400);
+    showBubble('Ready', 2400);
     resetSleepTimer();
   </script>
 </body>

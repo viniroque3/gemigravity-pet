@@ -32,9 +32,9 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>O GemiGravity Pet usa o microfone para ouvir seus comandos por voz.</string>
+  <string>GemiGravity Pet uses the microphone to listen to your voice commands.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>O GemiGravity Pet usa o reconhecimento de fala do macOS para transcrever seus comandos.</string>
+  <string>GemiGravity Pet uses macOS speech recognition to transcribe your commands.</string>
 </dict>
 </plist>
 EOF

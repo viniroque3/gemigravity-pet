@@ -44,7 +44,7 @@ public class PetMonitorService extends Service {
         Notification fg = new NotificationCompat.Builder(this, CH_SERVICE)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("GemiGravity Pet")
-            .setContentText("Conectado ao seu computador")
+            .setContentText("Connected to your computer")
             .setContentIntent(pi)
             .setOngoing(true)
             .setSilent(true)
@@ -59,8 +59,8 @@ public class PetMonitorService extends Service {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm == null) return;
-            NotificationChannel bg = new NotificationChannel(CH_SERVICE, "Conexão em segundo plano", NotificationManager.IMPORTANCE_LOW);
-            NotificationChannel alerts = new NotificationChannel(CH_ALERTS, "Autorizações e Tarefas Concluídas", NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel bg = new NotificationChannel(CH_SERVICE, "Background connection", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel alerts = new NotificationChannel(CH_ALERTS, "Approvals & Completed Tasks", NotificationManager.IMPORTANCE_HIGH);
             nm.createNotificationChannel(bg);
             nm.createNotificationChannel(alerts);
         }
@@ -139,7 +139,7 @@ public class PetMonitorService extends Service {
         Intent openIntent = new Intent(this, MainActivity.class);
         PendingIntent openPi = PendingIntent.getActivity(this, 103, openIntent, PendingIntent.FLAG_IMMUTABLE);
 
-        String title = userName.isEmpty() ? "Preciso da sua autorização" : userName + ", preciso da sua autorização";
+        String title = userName.isEmpty() ? "Approval needed" : userName + ", I need your approval";
         Notification n = new NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -148,8 +148,8 @@ public class PetMonitorService extends Service {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openPi)
-            .addAction(0, "Autorizar", allowPi)
-            .addAction(0, "Negar", denyPi)
+            .addAction(0, "Allow", allowPi)
+            .addAction(0, "Deny", denyPi)
             .build();
         nm.notify(APPROVAL_NOTIF_ID, n);
     }
@@ -162,7 +162,7 @@ public class PetMonitorService extends Service {
 
         Notification n = new NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Tarefa concluída")
+            .setContentTitle("Task completed")
             .setContentText(message)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

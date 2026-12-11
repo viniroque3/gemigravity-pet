@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -226,18 +226,18 @@
     <div class="header-right">
       <div id="conn-badge" class="conn-badge">
         <span id="conn-dot" class="conn-dot"></span>
-        <span id="conn-text">Conectar PC</span>
+        <span id="conn-text">Connect PC</span>
       </div>
     </div>
   </header>
 
   <section id="connect-panel">
-    <div class="cfg-hint">No Mac, clique direito no pet → <b>Conectar Celular (QR Code)</b> e cole o link abaixo (ou use o PC encontrado automaticamente no Wi-Fi):</div>
+    <div class="cfg-hint">No Mac, clique direito no pet → <b>Connect Phone (QR Code)</b> e cole o link abaixo (ou use o PC encontrado automaticamente no Wi-Fi):</div>
     <div id="mdns-pill"></div>
     <input id="cfg-link" class="cfg-input" placeholder="http://192.168.x.x:23335/mobile?token=..." autocomplete="off">
     <div class="cfg-row">
-      <button id="cfg-save" class="cfg-btn">Salvar e Conectar</button>
-      <button id="cfg-close" class="cfg-btn sec">Fechar</button>
+      <button id="cfg-save" class="cfg-btn">Save & Connect</button>
+      <button id="cfg-close" class="cfg-btn sec">Close</button>
     </div>
   </section>
 
@@ -321,7 +321,7 @@
 
     <div class="status-pill">
       <span id="status-dot" class="status-dot"></span>
-      <span id="status-text">Pronto</span>
+      <span id="status-text">Ready</span>
     </div>
   </section>
 
@@ -329,30 +329,30 @@
   <div id="preview-strip" class="preview-strip"></div>
 
   <section id="approval-box">
-    <div id="ap-title" class="ap-title">Preciso da sua autorização</div>
+    <div id="ap-title" class="ap-title">Approval needed</div>
     <div id="ap-tool" class="ap-tool"></div>
     <div id="ap-detail" class="ap-detail"></div>
     <div class="ap-actions">
-      <button id="ap-deny" class="ap-btn ap-deny">Negar</button>
-      <button id="ap-allow" class="ap-btn ap-allow">Autorizar</button>
+      <button id="ap-deny" class="ap-btn ap-deny">Deny</button>
+      <button id="ap-allow" class="ap-btn ap-allow">Allow</button>
     </div>
   </section>
 
   <section id="reply-box"><div id="reply-text"></div></section>
 
   <section>
-    <div class="section-label">Enviar comando para:</div>
+    <div class="section-label">Send command to:</div>
     <div id="topics-list" class="topics"></div>
   </section>
 
   <div class="spacer"></div>
 
   <div class="cmd-bar">
-    <input id="cmd-input" type="text" placeholder="Digite ou fale um comando..." autocomplete="off">
-    <button id="mic-btn" class="icon-btn" title="Microfone">
+    <input id="cmd-input" type="text" placeholder="Type or speak a command..." autocomplete="off">
+    <button id="mic-btn" class="icon-btn" title="Microphone">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
     </button>
-    <button id="send-btn" class="icon-btn" title="Enviar">
+    <button id="send-btn" class="icon-btn" title="Send">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
     </button>
   </div>
@@ -422,7 +422,7 @@
   }
 
   // Preview chips for all 10 animations
-  [['idle','Idle'],['thinking','Pensando'],['working','Trabalhando'],['planning','Plano'],['swarm','Subagentes'],['searching','Pesquisa'],['approval','Autorização'],['happy','Concluído'],['error','Erro'],['sleeping','Dormindo']].forEach(([st, lbl]) => {
+  [['idle','Idle'],['thinking','Thinking'],['working','Working'],['planning','Planning'],['swarm','Swarm'],['searching','Search'],['approval','Approval'],['happy','Happy'],['error','Error'],['sleeping','Sleep']].forEach(([st, lbl]) => {
     const b = document.createElement('button');
     b.className = 'prev-chip';
     b.textContent = lbl;
@@ -476,13 +476,13 @@
     (topics || []).slice(0, 2).forEach((t) => {
       const btn = document.createElement('button');
       btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
-      btn.textContent = t.title || 'Assunto recente';
+      btn.textContent = t.title || 'Recent topic';
       btn.onclick = () => { selectedTopic = t; lastTopicsKey = ''; renderTopics(topics); };
       topicsList.appendChild(btn);
     });
     const newBtn = document.createElement('button');
     newBtn.className = 'topic-btn' + (!selectedTopic ? ' selected' : '');
-    newBtn.textContent = '+ Abrir novo assunto';
+    newBtn.textContent = '+ Open new topic';
     newBtn.onclick = () => { selectedTopic = null; lastTopicsKey = ''; renderTopics(topics); };
     topicsList.appendChild(newBtn);
   }
@@ -494,13 +494,13 @@
       if (!res.ok) throw new Error('err');
       const data = await res.json();
       connDot.classList.add('on');
-      connText.textContent = 'Conectado';
+      connText.textContent = 'Connected';
       if (Date.now() > manualPreviewUntil) {
-        setVisualState(data.state || 'idle', data.label || data.state || 'Pronto');
+        setVisualState(data.state || 'idle', data.label || data.state || 'Ready');
       }
       if (data.pendingApproval && data.pendingApproval.requestId) {
         activeApprovalId = data.pendingApproval.requestId;
-        apTitle.textContent = data.userName ? `${data.userName}, preciso da sua autorização` : 'Preciso da sua autorização';
+        apTitle.textContent = data.userName ? `${data.userName}, I need your approval` : 'Approval needed';
         apTool.textContent = data.pendingApproval.tool || '';
         apDetail.textContent = data.pendingApproval.detail || '';
         approvalBox.classList.add('visible');
@@ -518,7 +518,7 @@
       renderTopics(data.topics || []);
     } catch {
       connDot.classList.remove('on');
-      connText.textContent = 'Desconectado';
+      connText.textContent = 'Disconnected';
     }
   }
 
@@ -526,7 +526,7 @@
     const text = cmdInput.value.trim();
     if (!text) return;
     cmdInput.value = '';
-    setVisualState('thinking', 'Enviando comando...');
+    setVisualState('thinking', 'Sending command...');
     try {
       await apiFetch('/api/command', {
         method: 'POST',
@@ -562,7 +562,7 @@
     onVoiceResult: (text) => { cmdInput.value = text || ''; cmdInput.focus(); },
     onHostDiscovered: (url) => {
       mdnsPill.style.display = 'block';
-      mdnsPill.textContent = `Mac encontrado no Wi-Fi: ${url}`;
+      mdnsPill.textContent = `Mac found on Wi-Fi: ${url}`;
       if (!baseUrl) { baseUrl = url; if (!cfgLink.value) cfgLink.value = `${url}/mobile?token=`; }
       else if (token && baseUrl !== url) { baseUrl = url; if (window.AndroidPet) window.AndroidPet.saveConfig(baseUrl, token); }
     }

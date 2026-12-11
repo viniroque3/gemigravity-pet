@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -227,7 +227,7 @@
     <div class="brand">GemiGravity Remote</div>
     <div class="conn-badge">
       <span id="conn-dot" class="conn-dot"></span>
-      <span id="conn-text">Conectado</span>
+      <span id="conn-text">Connected</span>
     </div>
   </header>
 
@@ -251,42 +251,42 @@
     </svg>
     <div class="status-pill">
       <span id="status-dot" class="status-dot"></span>
-      <span id="status-text">Pronto</span>
+      <span id="status-text">Ready</span>
     </div>
   </section>
 
   <section id="approval-box">
-    <div id="ap-title" class="ap-title">Preciso da sua autorização</div>
+    <div id="ap-title" class="ap-title">Approval needed</div>
     <div id="ap-tool" class="ap-tool"></div>
     <div id="ap-detail" class="ap-detail"></div>
     <div class="ap-actions">
-      <button id="ap-deny" class="ap-btn ap-deny">Negar</button>
-      <button id="ap-allow" class="ap-btn ap-allow">Autorizar</button>
+      <button id="ap-deny" class="ap-btn ap-deny">Deny</button>
+      <button id="ap-allow" class="ap-btn ap-allow">Allow</button>
     </div>
   </section>
 
   <section id="reply-box">
-    <div class="reply-label">Última resposta</div>
+    <div class="reply-label">Latest reply</div>
     <div id="reply-text"></div>
   </section>
 
   <section>
-    <div class="section-label">Enviar comando para:</div>
+    <div class="section-label">Send command to:</div>
     <div id="topics-list" class="topics"></div>
   </section>
 
   <div class="spacer"></div>
 
   <div class="cmd-bar">
-    <input id="cmd-input" type="text" placeholder="Digite ou fale um comando..." autocomplete="off">
-    <button id="mic-btn" class="icon-btn" title="Microfone">
+    <input id="cmd-input" type="text" placeholder="Type or speak a command..." autocomplete="off">
+    <button id="mic-btn" class="icon-btn" title="Microphone">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
         <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
         <line x1="12" y1="19" x2="12" y2="22"/>
       </svg>
     </button>
-    <button id="send-btn" class="icon-btn" title="Enviar">
+    <button id="send-btn" class="icon-btn" title="Send">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
       </svg>
@@ -340,14 +340,14 @@
     (topics || []).slice(0, 2).forEach((t) => {
       const btn = document.createElement('button');
       btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
-      btn.textContent = t.title || 'Assunto recente';
+      btn.textContent = t.title || 'Recent topic';
       btn.onclick = () => { selectedTopic = t; lastTopicsKey = ''; renderTopics(topics); };
       topicsList.appendChild(btn);
     });
 
     const newBtn = document.createElement('button');
     newBtn.className = 'topic-btn' + (!selectedTopic ? ' selected' : '');
-    newBtn.textContent = '+ Abrir novo assunto';
+    newBtn.textContent = '+ Open new topic';
     newBtn.onclick = () => { selectedTopic = null; lastTopicsKey = ''; renderTopics(topics); };
     topicsList.appendChild(newBtn);
   }
@@ -358,13 +358,13 @@
       if (!res.ok) throw new Error('auth');
       const data = await res.json();
       connDot.classList.remove('off');
-      connText.textContent = 'Conectado';
+      connText.textContent = 'Connected';
       statusDot.style.background = STATE_COLORS[data.state] || '#64d2ff';
-      statusText.textContent = data.label || data.state || 'Pronto';
+      statusText.textContent = data.label || data.state || 'Ready';
 
       if (data.pendingApproval && data.pendingApproval.requestId) {
         activeApprovalId = data.pendingApproval.requestId;
-        apTitle.textContent = data.userName ? `${data.userName}, preciso da sua autorização` : 'Preciso da sua autorização';
+        apTitle.textContent = data.userName ? `${data.userName}, I need your approval` : 'Approval needed';
         apTool.textContent = data.pendingApproval.tool || '';
         apDetail.textContent = data.pendingApproval.detail || '';
         approvalBox.classList.add('visible');
@@ -384,7 +384,7 @@
       renderTopics(data.topics || []);
     } catch {
       connDot.classList.add('off');
-      connText.textContent = 'Desconectado';
+      connText.textContent = 'Disconnected';
     }
   }
 
@@ -392,7 +392,7 @@
     const text = cmdInput.value.trim();
     if (!text) return;
     cmdInput.value = '';
-    statusText.textContent = 'Enviando comando...';
+    statusText.textContent = 'Sending command...';
     await apiFetch('/api/command', {
       method: 'POST',
       body: JSON.stringify({
@@ -427,7 +427,7 @@
   micBtn.onclick = () => {
     if (!SR) {
       cmdInput.focus();
-      alert('Use o botão de microfone do teclado do celular para ditar.');
+      alert('Use your phone keyboard's microphone button to dictate.');
       return;
     }
     if (recognition) {
@@ -437,7 +437,7 @@
       return;
     }
     recognition = new SR();
-    recognition.lang = 'pt-BR';
+    recognition.lang = navigator.language || 'en-US';
     recognition.interimResults = true;
     recognition.onresult = (e) => {
       const txt = Array.from(e.results).map(r => r[0].transcript).join('');
