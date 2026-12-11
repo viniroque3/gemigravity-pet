@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import datetime
 import json
 import os
 import pathlib
@@ -98,8 +99,24 @@ def post_state(state: str, label: str = "") -> None:
         pass
 
 
+def is_today_local(ts_str: str) -> bool:
+    if not ts_str:
+        return False
+    try:
+        cleaned = ts_str.replace("Z", "+00:00")
+        dt = datetime.datetime.fromisoformat(cleaned)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        local_dt = dt.astimezone()
+        today_local = datetime.datetime.now().astimezone().date()
+        return local_dt.date() == today_local
+    except Exception:
+        return False
+
+
 def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str = "") -> None:
     topics = []
+    today_iso = datetime.datetime.now().astimezone().date().isoformat()
     ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
 
@@ -118,10 +135,15 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
             with urllib.request.urlopen(req, timeout=0.25) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 for conv in data.get("conversations", []):
+                    state_obj = conv.get("state") or {}
+                    meta_obj = conv.get("metadata") or {}
+                    ts = state_obj.get("updateTime") or meta_obj.get("createTime") or ""
+                    if not is_today_local(ts):
+                        continue
                     cid = conv.get("id", "")
-                    title = (conv.get("annotations") or {}).get("title") or (conv.get("state") or {}).get("summary") or cid[:8]
-                    project_id = (conv.get("metadata") or {}).get("projectId") or ""
-                    run_state = (conv.get("state") or {}).get("runState") or ""
+                    title = (conv.get("annotations") or {}).get("title") or state_obj.get("summary") or cid[:8]
+                    project_id = meta_obj.get("projectId") or ""
+                    run_state = state_obj.get("runState") or ""
                     is_running = run_state == "RUN_STATE_RUNNING"
                     topics.append({
                         "id": cid,
@@ -131,6 +153,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
                         "running": is_running,
                         "status": "working" if is_running else "done",
                         "statusLabel": "Working" if is_running else "Done",
+                        "date": today_iso,
                     })
         except Exception:
             pass
@@ -138,7 +161,8 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
     existing = []
     if TOPICS_FILE.exists():
         try:
-            existing = json.loads(TOPICS_FILE.read_text(encoding="utf-8"))
+            raw_existing = json.loads(TOPICS_FILE.read_text(encoding="utf-8"))
+            existing = [t for t in raw_existing if isinstance(t, dict) and t.get("date") == today_iso]
         except Exception:
             existing = []
 
@@ -178,6 +202,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
             "running": st in ("thinking", "working", "planning", "swarm", "searching", "approval"),
             "status": st,
             "statusLabel": lbl,
+            "date": today_iso,
         }
         others = [t for t in existing if isinstance(t, dict) and t.get("id") != hook_cid]
         topics = [current_entry] + others
