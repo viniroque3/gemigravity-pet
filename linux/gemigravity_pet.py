@@ -185,7 +185,7 @@ class PetApp:
                 files_block = "\n".join(f"- {p}" for p in attachments)
                 full_prompt = f"[Attached files]:\n{files_block}\n\n{prompt}"
 
-            args = [agy]
+            args = [agy, "--mode", "auto"]
             if project_id and project_id != "outside-of-project":
                 args += ["--project", project_id]
             if cwd and os.path.isdir(cwd):

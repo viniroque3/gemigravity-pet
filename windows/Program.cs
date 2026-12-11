@@ -217,6 +217,8 @@ public sealed class PetForm : Form
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        psi.ArgumentList.Add("--mode");
+        psi.ArgumentList.Add("auto");
         if (!string.IsNullOrEmpty(projectId) && projectId != "outside-of-project")
         {
             psi.ArgumentList.Add("--project");

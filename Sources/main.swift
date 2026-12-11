@@ -872,7 +872,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             }
         }
 
-        var baseArgs: [String] = []
+        var baseArgs: [String] = ["--mode", "auto"]
         if !projectId.isEmpty && projectId != "outside-of-project" {
             baseArgs += ["--project", projectId]
         }
