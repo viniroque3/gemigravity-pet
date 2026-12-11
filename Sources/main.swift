@@ -332,8 +332,8 @@ final class MobileRemoteServer {
     }
 
     static func generateToken() -> String {
-        let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-        return String((0..<12).map { _ in chars.randomElement()! })
+        let digits = Array("0123456789")
+        return String((0..<6).map { _ in digits.randomElement()! })
     }
 
     func start() {
@@ -1145,15 +1145,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         qrView.image = makeQRImage(for: url)
         content.addSubview(qrView)
 
+        let pinLbl = NSTextField(labelWithString: "PIN: \(mobileServer.token)")
+        pinLbl.font = .monospacedDigitSystemFont(ofSize: 20, weight: .bold)
+        pinLbl.alignment = .center
+        pinLbl.isSelectable = true
+        pinLbl.frame = NSRect(x: 16, y: content.bounds.height - 274, width: 288, height: 26)
+        content.addSubview(pinLbl)
+
         let urlField = NSTextField(labelWithString: url)
-        urlField.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
+        urlField.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
+        urlField.textColor = .secondaryLabelColor
         urlField.alignment = .center
         urlField.isSelectable = true
         urlField.lineBreakMode = .byTruncatingMiddle
-        urlField.frame = NSRect(x: 16, y: content.bounds.height - 278, width: 288, height: 20)
+        urlField.frame = NSRect(x: 16, y: content.bounds.height - 296, width: 288, height: 18)
         content.addSubview(urlField)
 
-        var btnY: CGFloat = 20
+        let btnY: CGFloat = 20
         if let ts = tsURL {
             let tsLbl = NSTextField(labelWithString: "Tailscale: \(ts)")
             tsLbl.font = .monospacedSystemFont(ofSize: 9.5, weight: .regular)
@@ -1161,7 +1169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             tsLbl.alignment = .center
             tsLbl.isSelectable = true
             tsLbl.lineBreakMode = .byTruncatingMiddle
-            tsLbl.frame = NSRect(x: 16, y: content.bounds.height - 304, width: 288, height: 18)
+            tsLbl.frame = NSRect(x: 16, y: content.bounds.height - 318, width: 288, height: 18)
             content.addSubview(tsLbl)
         }
 
