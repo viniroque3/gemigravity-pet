@@ -695,38 +695,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     // MARK: - Recent Topics + Command Execution
 
     private func openTopicInAntigravity(topicId: String, cwd: String) {
-        let ws = NSWorkspace.shared
-        // 1) Try registered Antigravity conversation deep-link schemes
+        let agyBin = resolveAgyPath() ?? "agy"
+        var cmdParts: [String] = []
+        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+            let escapedCwd = cwd.replacingOccurrences(of: "'", with: "'\\''")
+            cmdParts.append("cd '\(escapedCwd)'")
+        }
         if !topicId.isEmpty {
-            let candidates = [
-                "antigravity://conversation/\(topicId)",
-                "antigravity-ide://conversation/\(topicId)",
-                "conversation://\(topicId)"
-            ]
-            for raw in candidates {
-                if let url = URL(string: raw), ws.urlForApplication(toOpen: url) != nil {
-                    ws.open(url)
-                    return
-                }
-            }
+            let escapedId = topicId.replacingOccurrences(of: "'", with: "'\\''")
+            cmdParts.append("'\(agyBin)' --resume '\(escapedId)'")
+        } else {
+            cmdParts.append("'\(agyBin)'")
         }
+        let fullCmd = cmdParts.joined(separator: " && ")
+        let appleCmd = fullCmd
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
 
-        // 2) Fallback: open workspace folder or activate Antigravity app directly
-        let appPaths = [
-            "/Applications/Antigravity.app",
-            "/Applications/Antigravity IDE.app",
-            "/Applications/Google Antigravity.app"
-        ]
-        if let appPath = appPaths.first(where: { FileManager.default.fileExists(atPath: $0) }) {
-            let appURL = URL(fileURLWithPath: appPath)
-            let cfg = NSWorkspace.OpenConfiguration()
-            cfg.activates = true
-            if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
-                ws.open([URL(fileURLWithPath: cwd)], withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
-            } else {
-                ws.openApplication(at: appURL, configuration: cfg, completionHandler: nil)
-            }
-        }
+        let script = """
+        tell application "Terminal"
+            activate
+            do script "\(appleCmd)"
+        end tell
+        """
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-e", script]
+        try? proc.run()
     }
 
     private func loadRecentTopicsJSON() -> String {
