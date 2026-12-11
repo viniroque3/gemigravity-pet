@@ -107,7 +107,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
         try:
             req = urllib.request.Request(
                 f"http://{ls_addr}/product.v1.ConversationService/ListConversations",
-                data=json.dumps({"pageSize": 5, "includeArchived": False}).encode("utf-8"),
+                data=json.dumps({"pageSize": 50, "includeArchived": False}).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
                     "Connect-Protocol-Version": "1",
@@ -117,7 +117,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
             )
             with urllib.request.urlopen(req, timeout=0.25) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-                for conv in data.get("conversations", [])[:2]:
+                for conv in data.get("conversations", []):
                     cid = conv.get("id", "")
                     title = (conv.get("annotations") or {}).get("title") or (conv.get("state") or {}).get("summary") or cid[:8]
                     project_id = (conv.get("metadata") or {}).get("projectId") or ""
@@ -180,12 +180,12 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
             "statusLabel": lbl,
         }
         others = [t for t in existing if isinstance(t, dict) and t.get("id") != hook_cid]
-        topics = [current_entry] + others[:1]
+        topics = [current_entry] + others
 
     if topics:
         try:
             TOPICS_FILE.parent.mkdir(parents=True, exist_ok=True)
-            TOPICS_FILE.write_text(json.dumps(topics[:2], ensure_ascii=False, indent=2), encoding="utf-8")
+            TOPICS_FILE.write_text(json.dumps(topics, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
 

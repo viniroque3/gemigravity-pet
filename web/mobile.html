@@ -163,6 +163,8 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
   }
   .topic-btn {
     width: 100%;
@@ -337,7 +339,7 @@
     lastTopicsKey = key;
     topicsList.innerHTML = '';
 
-    (topics || []).slice(0, 2).forEach((t) => {
+    (topics || []).forEach((t) => {
       const btn = document.createElement('button');
       btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
       btn.textContent = t.title || 'Recent topic';

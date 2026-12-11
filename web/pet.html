@@ -330,6 +330,8 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      max-height: 156px;
+      overflow-y: auto;
     }
 
     .topic-item {
@@ -2120,7 +2122,7 @@
     }
 
     function setRecentTopics(topics) {
-      currentTopics = Array.isArray(topics) ? topics.slice(0, 2) : [];
+      currentTopics = Array.isArray(topics) ? topics : [];
       if (selectedTopic && !currentTopics.some(t => t.id === selectedTopic.id)) {
         selectedTopic = currentTopics[0] || null;
       } else if (!selectedTopic && currentTopics.length > 0) {
