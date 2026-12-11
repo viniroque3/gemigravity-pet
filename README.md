@@ -34,16 +34,16 @@
 
 | Estado | Preview | Quando aparece | Comando rápido |
 | :--- | :---: | :--- | :--- |
-| **Idle** | <img src="docs/previews/state-idle.png" width="96" alt="Idle"> | Flutuando em antigravidade, seguindo o cursor com os olhos e piscando naturalmente | `/idle` |
-| **Thinking** | <img src="docs/previews/state-thinking.png" width="96" alt="Thinking"> | `PreInvocation` — segura um martelinho batendo de um lado para o outro com faíscas | `/think` |
-| **Working** | <img src="docs/previews/state-working.png" width="96" alt="Working"> | `PostToolUse` — executando ferramentas (comandos, leitura/edição de arquivos) | `/work` |
-| **Planning** | <img src="docs/previews/state-planning.png" width="96" alt="Planning"> | Elaborando plano de implementação — prancheta blueprint com checklist e lápis desenhando | `/plan` |
-| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.png" width="96" alt="Swarm"> | Comandando subagentes — batuta de maestro + 3 mini-agentes com capacetes amarelos de construtor | `/swarm` |
-| **Searching Web** | <img src="docs/previews/state-searching.png" width="96" alt="Searching"> | Pesquisando na internet — globo wireframe com radar + lupa escaneando | `/search` |
-| **Needs Approval** | <img src="docs/previews/state-approval.png" width="96" alt="Approval"> | Comando sensível — escudo âmbar piscando + card interativo **Autorizar / Negar** | `/approval` |
-| **Happy** | <img src="docs/previews/state-happy.png" width="96" alt="Happy"> | `Stop` — comemora com salto duplo, confetes e aviso personalizado da tarefa concluída | `/happy` |
-| **Error** | <img src="docs/previews/state-error.png" width="96" alt="Error"> | Falha em ferramenta — olhos `X X`, vibração e triângulo de alerta vermelho piscando | `/error` |
-| **Sleeping** | <img src="docs/previews/state-sleeping.png" width="96" alt="Sleeping"> | 60s de inatividade — olhos fechados e letras `z Z Z` subindo acima da cabeça | `/sleep` |
+| **Idle** | <img src="docs/previews/state-idle.gif" width="96" alt="Idle"> | Flutuando em antigravidade, seguindo o cursor com os olhos e piscando naturalmente | `/idle` |
+| **Thinking** | <img src="docs/previews/state-thinking.gif" width="96" alt="Thinking"> | `PreInvocation` — segura um martelinho batendo de um lado para o outro com faíscas | `/think` |
+| **Working** | <img src="docs/previews/state-working.gif" width="96" alt="Working"> | `PostToolUse` — executando ferramentas (comandos, leitura/edição de arquivos) | `/work` |
+| **Planning** | <img src="docs/previews/state-planning.gif" width="96" alt="Planning"> | Elaborando plano de implementação — prancheta blueprint com checklist e lápis desenhando | `/plan` |
+| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.gif" width="96" alt="Swarm"> | Comandando subagentes — batuta de maestro + 3 mini-agentes com capacetes amarelos de construtor | `/swarm` |
+| **Searching Web** | <img src="docs/previews/state-searching.gif" width="96" alt="Searching"> | Pesquisando na internet — globo wireframe com radar + lupa escaneando | `/search` |
+| **Needs Approval** | <img src="docs/previews/state-approval.gif" width="96" alt="Approval"> | Comando sensível — escudo âmbar piscando + card interativo **Autorizar / Negar** | `/approval` |
+| **Happy** | <img src="docs/previews/state-happy.gif" width="96" alt="Happy"> | `Stop` — comemora com salto duplo, confetes e aviso personalizado da tarefa concluída | `/happy` |
+| **Error** | <img src="docs/previews/state-error.gif" width="96" alt="Error"> | Falha em ferramenta — olhos `X X`, vibração e triângulo de alerta vermelho piscando | `/error` |
+| **Sleeping** | <img src="docs/previews/state-sleeping.gif" width="96" alt="Sleeping"> | 60s de inatividade — olhos fechados e letras `z Z Z` subindo acima da cabeça | `/sleep` |
 
 ---
 
@@ -128,7 +128,7 @@ gemigravity-pet/
 ├── assets/
 │   ├── app-icon.svg            # Arte vetorial do ícone (fundo branco)
 │   └── app-icon-1024.png       # Ícone 1024×1024
-├── docs/previews/              # Imagens de preview das 10 animações
+├── docs/previews/              # GIFs animados das 10 animações
 └── .github/workflows/
     └── release.yml             # CI multiplataforma (macOS, Windows e Linux)
 ```
