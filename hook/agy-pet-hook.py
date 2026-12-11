@@ -132,7 +132,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=0.25) as resp:
+            with urllib.request.urlopen(req, timeout=1.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 for conv in data.get("conversations", []):
                     state_obj = conv.get("state") or {}
