@@ -389,7 +389,7 @@ final class MobileRemoteServer {
     }
 
     private func sendResponse(_ status: String, contentType: String, body: Data, on connection: NWConnection) {
-        let header = "HTTP/1.1 \(status)\r\nContent-Type: \(contentType)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+        let header = "HTTP/1.1 \(status)\r\nContent-Type: \(contentType)\r\nContent-Length: \(body.count)\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-Pet-Token\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
         var payload = Data(header.utf8)
         payload.append(body)
         connection.send(content: payload, completion: .contentProcessed { _ in
@@ -419,6 +419,11 @@ final class MobileRemoteServer {
             let head = parts.first ?? ""
             let bodyStr = parts.count > 1 ? parts[1] : ""
             let reqLine = head.components(separatedBy: "\r\n").first ?? ""
+
+            if reqLine.hasPrefix("OPTIONS ") {
+                self.sendResponse("204 No Content", contentType: "text/plain", body: Data(), on: connection)
+                return
+            }
 
             guard self.isAuthorized(requestLine: reqLine, headers: head) else {
                 self.sendResponse("401 Unauthorized", contentType: "application/json", body: Data("{\"error\":\"unauthorized\"}".utf8), on: connection)
