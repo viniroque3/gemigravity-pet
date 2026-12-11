@@ -342,6 +342,7 @@ final class MobileRemoteServer {
         do {
             let params = NWParameters.tcp
             let listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
+            listener.service = NWListener.Service(name: Host.current().localizedName ?? "GemiGravity-Mac", type: "_gemigravity._tcp")
             listener.newConnectionHandler = { [weak self] conn in
                 self?.handle(connection: conn)
             }
@@ -486,6 +487,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private let mobileServer = MobileRemoteServer(port: 23335)
     private var qrWindow: NSPanel?
     private let speech = SpeechController()
+    private var mouseMonitor: Any?
+    private var dragStartScreen: NSPoint?
+    private var windowStartOrigin: NSPoint?
+    private var didDragPet = false
     private var eyeTimer: Timer?
     private var watchdogTimer: Timer?
 
@@ -516,6 +521,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         setupSpeechCallbacks()
         setupStatusBar()
         setupEyeTracking()
+        setupPetDragMonitor()
         setupHTTPServer()
     }
 
@@ -941,6 +947,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         quitItem.target = self
         menu.addItem(quitItem)
         return menu
+    }
+
+    private func setupPetDragMonitor() {
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            guard let self = self, event.window === self.panel else { return event }
+
+            switch event.type {
+            case .leftMouseDown:
+                if event.locationInWindow.y <= self.webView.petAreaHeight {
+                    self.dragStartScreen = NSEvent.mouseLocation
+                    self.windowStartOrigin = self.panel.frame.origin
+                    self.didDragPet = false
+                } else {
+                    self.dragStartScreen = nil
+                    self.windowStartOrigin = nil
+                }
+                return event
+
+            case .leftMouseDragged:
+                guard let start = self.dragStartScreen, let origin = self.windowStartOrigin else {
+                    return event
+                }
+                let current = NSEvent.mouseLocation
+                let dx = current.x - start.x
+                let dy = current.y - start.y
+                if self.didDragPet || hypot(dx, dy) > 4 {
+                    self.didDragPet = true
+                    self.panel.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y + dy))
+                    return nil
+                }
+                return event
+
+            case .leftMouseUp:
+                let wasDrag = self.didDragPet
+                self.dragStartScreen = nil
+                self.windowStartOrigin = nil
+                self.didDragPet = false
+                return wasDrag ? nil : event
+
+            default:
+                return event
+            }
+        }
     }
 
     private func setupEyeTracking() {
