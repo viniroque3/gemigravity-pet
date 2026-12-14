@@ -912,6 +912,40 @@
       }
     }
 
+    .update-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(139, 92, 246, 0.22));
+      border: 1px solid rgba(147, 197, 253, 0.42);
+      font-size: 12px;
+      color: #EFF6FF;
+    }
+
+    .update-banner.visible {
+      display: flex;
+    }
+
+    .update-banner-text {
+      flex: 1;
+      line-height: 1.3;
+    }
+
+    .update-banner-btn {
+      border: none;
+      border-radius: 10px;
+      background: #3B82F6;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 7px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     @keyframes burstPop {
       0% {
         transform: scale(0.75);
@@ -941,6 +975,11 @@
         </div>
       </div>
     </header>
+
+    <div id="update-banner" class="update-banner">
+      <div id="update-banner-text" class="update-banner-text">Update available</div>
+      <button id="update-banner-btn" class="update-banner-btn" type="button">Update</button>
+    </div>
 
     <section id="connect-panel">
       <div class="cfg-hint">On your Mac, right-click the pet → <b>Connect Phone (QR Code)</b>, then enter the 6-digit
@@ -1414,6 +1453,87 @@
       topicsList.appendChild(newBtn);
     }
 
+    const updateBanner = document.getElementById('update-banner');
+    const updateBannerText = document.getElementById('update-banner-text');
+    const updateBannerBtn = document.getElementById('update-banner-btn');
+    const UPDATE_REPO = 'viniroque3/gemigravity-pet';
+    let androidUpdateInfo = null;
+    let macUpdateLabel = null;
+
+    function isVersionNewer(remote, local) {
+      const clean = (v) => String(v || '').replace(/^v/i, '').trim().split('.').map(x => parseInt(x, 10) || 0);
+      const r = clean(remote), l = clean(local);
+      const n = Math.max(r.length, l.length);
+      for (let i = 0; i < n; i++) {
+        const rv = r[i] || 0, lv = l[i] || 0;
+        if (rv !== lv) return rv > lv;
+      }
+      return false;
+    }
+
+    function renderUpdateBanner() {
+      if (androidUpdateInfo) {
+        updateBannerText.textContent = `⬇ App update ${androidUpdateInfo.label} available`;
+        updateBannerBtn.textContent = 'Download APK';
+        updateBannerBtn.onclick = () => {
+          if (window.AndroidPet && window.AndroidPet.openExternalUrl) {
+            window.AndroidPet.openExternalUrl(androidUpdateInfo.url);
+          } else {
+            window.open(androidUpdateInfo.url, '_blank');
+          }
+        };
+        updateBanner.classList.add('visible');
+      } else if (macUpdateLabel) {
+        updateBannerText.textContent = `⬇ Mac pet update ${macUpdateLabel} available`;
+        updateBannerBtn.textContent = 'Update Mac';
+        updateBannerBtn.onclick = async () => {
+          updateBannerBtn.disabled = true;
+          updateBannerBtn.textContent = 'Updating...';
+          try { await apiFetch('/api/update', { method: 'POST', body: '{}' }); } catch { }
+          setTimeout(() => { updateBannerBtn.disabled = false; }, 5000);
+        };
+        updateBanner.classList.add('visible');
+      } else {
+        updateBanner.classList.remove('visible');
+      }
+    }
+
+    async function checkAndroidUpdates() {
+      const localVer = (window.AndroidPet && window.AndroidPet.getAppVersion) ? window.AndroidPet.getAppVersion() : '1.2';
+      try {
+        const relRes = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { cache: 'no-store' });
+        if (relRes.ok) {
+          const rel = await relRes.json();
+          const tag = rel.tag_name || '';
+          if (tag && isVersionNewer(tag, localVer)) {
+            const apkAsset = (rel.assets || []).find(a => (a.name || '').toLowerCase().endsWith('.apk'));
+            androidUpdateInfo = {
+              label: tag.startsWith('v') ? tag : `v${tag}`,
+              url: apkAsset ? apkAsset.browser_download_url : (rel.html_url || `https://github.com/${UPDATE_REPO}/releases/latest`)
+            };
+            renderUpdateBanner();
+            return;
+          }
+        }
+      } catch { }
+      try {
+        const verRes = await fetch(`https://raw.githubusercontent.com/${UPDATE_REPO}/main/VERSION`, { cache: 'no-store' });
+        if (verRes.ok) {
+          const remoteVer = (await verRes.text()).trim();
+          if (remoteVer && isVersionNewer(remoteVer, localVer)) {
+            androidUpdateInfo = {
+              label: remoteVer.startsWith('v') ? remoteVer : `v${remoteVer}`,
+              url: `https://github.com/${UPDATE_REPO}/releases`
+            };
+            renderUpdateBanner();
+          }
+        }
+      } catch { }
+    }
+
+    checkAndroidUpdates();
+    setInterval(checkAndroidUpdates, 30 * 60 * 1000);
+
     async function pollStatus(fromSave = false) {
       if (!baseUrl || !token) return;
       try {
@@ -1428,6 +1548,13 @@
         if (fromSave) connectPanel.classList.remove('open');
         connDot.classList.add('on');
         connText.textContent = 'Connected';
+        if (data.availableUpdate) {
+          macUpdateLabel = data.availableUpdate;
+          renderUpdateBanner();
+        } else if (macUpdateLabel) {
+          macUpdateLabel = null;
+          renderUpdateBanner();
+        }
         if (Date.now() > manualPreviewUntil) {
           if (data.skin || data.provider) {
             body.setAttribute('data-skin', data.skin || data.provider || 'antigravity');

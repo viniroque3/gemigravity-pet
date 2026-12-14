@@ -10,8 +10,9 @@ android {
         applicationId "dev.gemigravity.pet"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.2.0"
+        versionCode 2
+        def versionFile = file("../../VERSION")
+        versionName versionFile.exists() ? versionFile.text.trim() : "1.2"
     }
 
     buildTypes {

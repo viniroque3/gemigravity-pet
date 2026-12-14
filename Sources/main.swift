@@ -379,6 +379,7 @@ final class MobileRemoteServer {
     var onGetStatus: (() -> String)?
     var onCommand: ((String, String, String, String, String) -> Void)?
     var onApproval: ((String, String) -> Void)?
+    var onTriggerUpdate: (() -> Void)?
 
     init(port: UInt16 = 23335) {
         self.port = port
@@ -513,6 +514,14 @@ final class MobileRemoteServer {
                     DispatchQueue.main.async {
                         self.onCommand?(text, tid, ttitle, pid, cwd)
                     }
+                }
+                self.sendResponse("200 OK", contentType: "application/json", body: Data("{\"ok\":true}".utf8), on: connection)
+                return
+            }
+
+            if reqLine.hasPrefix("POST /api/update") {
+                DispatchQueue.main.async {
+                    self.onTriggerUpdate?()
                 }
                 self.sendResponse("200 OK", contentType: "application/json", body: Data("{\"ok\":true}".utf8), on: connection)
                 return
@@ -1447,10 +1456,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                 "label": self.currentStateLabel,
                 "provider": self.activeProvider.rawValue,
                 "skin": self.activeSkin,
+                "appVersion": self.currentAppVersion,
                 "userName": self.userName,
                 "topics": topicsObj,
                 "lastReply": self.lastReplyText
             ]
+            if let upd = self.availableUpdate {
+                payload["availableUpdate"] = upd.label
+            }
             if let meta = self.activeApprovalMeta {
                 payload["pendingApproval"] = meta
             }
@@ -1471,6 +1484,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
         mobileServer.onApproval = { [weak self] reqId, decision in
             self?.resolveApproval(requestId: reqId, decision: decision)
+        }
+        mobileServer.onTriggerUpdate = { [weak self] in
+            self?.installUpdateFromMenu()
         }
     }
 
