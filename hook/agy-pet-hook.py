@@ -114,7 +114,7 @@ def is_today_local(ts_str: str) -> bool:
         return False
 
 
-def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str = "") -> None:
+def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str = "") -> str:
     topics = []
     today_iso = datetime.datetime.now().astimezone().date().isoformat()
     ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
@@ -213,6 +213,13 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
             TOPICS_FILE.write_text(json.dumps(topics, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
+        if hook_cid:
+            for t in topics:
+                if t.get("id") == hook_cid and t.get("title"):
+                    return str(t["title"]).strip()
+        if topics[0].get("title"):
+            return str(topics[0]["title"]).strip()
+    return ""
 
 
 def classify_tool_state(tool_call: dict) -> tuple[str, str]:
@@ -271,11 +278,14 @@ def request_pet_permission(tool: str, detail: str) -> str:
         return "ask"
 
 
-def summarize_task(raw: str) -> str:
+def summarize_task(raw: str, max_len: int = 46) -> str:
     cleaned = " ".join((raw or "").split())
     if not cleaned:
         return ""
-    return cleaned[:64] + ("…" if len(cleaned) > 64 else "")
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[:max_len].rsplit(" ", 1)[0]
+    return (cut if len(cut) >= 16 else cleaned[:max_len]) + "…"
 
 
 def main() -> None:
@@ -331,9 +341,10 @@ def main() -> None:
             refresh_recent_topics(payload, "idle", "Canceled")
             post_state("idle", "Canceled")
         else:
-            refresh_recent_topics(payload, "done", "Done")
+            topic_title = refresh_recent_topics(payload, "done", "Done")
+            short_topic = summarize_task(topic_title or task_summary, max_len=46)
             prefix = f"{USER_NAME}, finished: " if USER_NAME else "Finished: "
-            msg = f"{prefix}{task_summary}" if task_summary else (f"{USER_NAME}, task completed!" if USER_NAME else "Task completed!")
+            msg = f"{prefix}{short_topic}" if short_topic else (f"{USER_NAME}, task completed!" if USER_NAME else "Task completed!")
             post_state("happy", msg)
 
     sys.stdout.write("{}\n")

@@ -814,7 +814,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if let text = output, !text.isEmpty {
-                    let shortTask = String(prompt.prefix(48))
+                    let rawSubject = !topicTitle.isEmpty ? topicTitle : prompt
+                    let shortTask = rawSubject.count > 44 ? String(rawSubject.prefix(44)) + "…" : rawSubject
                     self.lastReplyText = text
                     self.setExpanded(true, focusWindow: false)
                     self.sendStateToWeb(state: "happy", label: "\(self.userName), finished: \(shortTask)")
