@@ -775,7 +775,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         let compactW = max(compactSize, 276)
         let compactH = compactSize + 88
         let targetWidth: CGFloat = expanded ? max(324, compactW) : compactW
-        let targetHeight: CGFloat = expanded ? max(compactSize + 220, 400) : compactH
+        let targetHeight: CGFloat = expanded ? max(compactSize + 300, 480) : compactH
 
         if isExpanded != expanded || abs(panel.frame.width - targetWidth) > 1 || abs(panel.frame.height - targetHeight) > 1 {
             isExpanded = expanded
