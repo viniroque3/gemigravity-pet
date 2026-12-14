@@ -518,6 +518,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
         return NSUserName()
     }()
+    private struct AvailableUpdate {
+        let label: String
+        let zipAssetURL: String?
+        let tarballURL: String
+        let commitSHA: String?
+    }
+
+    private var availableUpdate: AvailableUpdate?
+    private var isCheckingUpdate = false
+    private var isInstallingUpdate = false
+    private var updateTimer: Timer?
+    private var notifiedUpdateLabel: String?
+    private var currentAppVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.3.0"
+    }
+    private var currentCommitSHA: String {
+        ((Bundle.main.object(forInfoDictionaryKey: "GemiGravityCommit") as? String) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var updateRepo: String {
+        let r = (Bundle.main.object(forInfoDictionaryKey: "GemiGravityRepo") as? String) ?? ""
+        return r.isEmpty ? "viniroque3/gemigravity-pet" : r
+    }
+
     private let homeDir = FileManager.default.homeDirectoryForCurrentUser.path
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -528,6 +552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         setupEyeTracking()
         setupPetDragMonitor()
         setupHTTPServer()
+        setupAutoUpdater()
     }
 
     private func setupWindow() {
@@ -945,23 +970,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     // MARK: - Status Bar & Menu
 
     private func setupStatusBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = statusItem.button {
-            if let img = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "GemiGravity Pet") {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        refreshStatusBarAppearance()
+    }
+
+    private func refreshStatusBarAppearance() {
+        if let button = statusItem?.button {
+            let symbolName = availableUpdate != nil ? "arrow.down.circle.fill" : "sparkles"
+            if let img = NSImage(systemSymbolName: symbolName, accessibilityDescription: "GemiGravity Pet") {
                 img.isTemplate = true
                 button.image = img
+                button.title = ""
             } else {
-                button.title = "✦"
+                button.title = availableUpdate != nil ? "⬇" : "✦"
             }
+            button.toolTip = availableUpdate != nil
+                ? "GemiGravity Pet — Update available (\(availableUpdate!.label))"
+                : "GemiGravity Pet v\(currentAppVersion)"
         }
-        statusItem.menu = buildMenu()
+        statusItem?.menu = buildMenu()
     }
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
-        let titleItem = NSMenuItem(title: "GemiGravity Pet", action: nil, keyEquivalent: "")
+        let titleItem = NSMenuItem(title: "GemiGravity Pet v\(currentAppVersion)", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
         menu.addItem(titleItem)
+
+        if isInstallingUpdate {
+            let updatingItem = NSMenuItem(title: "Updating GemiGravity Pet...", action: nil, keyEquivalent: "")
+            updatingItem.isEnabled = false
+            menu.addItem(updatingItem)
+            menu.addItem(.separator())
+        } else if let upd = availableUpdate {
+            let updItem = NSMenuItem(title: "⬇ Update Available (\(upd.label)) — Install Now", action: #selector(installUpdateFromMenu), keyEquivalent: "u")
+            updItem.target = self
+            menu.addItem(updItem)
+            menu.addItem(.separator())
+        }
 
         let openCmd = NSMenuItem(title: "Open Command Bar", action: #selector(openCommandFromMenu), keyEquivalent: "k")
         openCmd.target = self
@@ -1024,6 +1070,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         menu.addItem(dndItem)
 
         menu.addItem(.separator())
+        let checkTitle = isCheckingUpdate ? "Checking for Updates..." : "Check for Updates..."
+        let checkItem = NSMenuItem(title: checkTitle, action: #selector(checkUpdatesFromMenu), keyEquivalent: "")
+        checkItem.target = self
+        checkItem.isEnabled = !isCheckingUpdate && !isInstallingUpdate
+        menu.addItem(checkItem)
+
         let quitItem = NSMenuItem(title: "Quit GemiGravity", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -1355,7 +1407,265 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         statusItem.menu = buildMenu()
     }
 
+    // MARK: - Auto-Updater (GitHub Releases + Main Branch)
+
+    private func setupAutoUpdater() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+            self?.checkForUpdates(silent: true)
+        }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in
+            self?.checkForUpdates(silent: true)
+        }
+    }
+
+    @objc private func checkUpdatesFromMenu() {
+        checkForUpdates(silent: false)
+    }
+
+    private func isVersionNewer(_ remote: String, than local: String) -> Bool {
+        let clean: (String) -> [Int] = { v in
+            v.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+                .split(separator: ".")
+                .map { Int($0.filter(\.isNumber)) ?? 0 }
+        }
+        let r = clean(remote)
+        let l = clean(local)
+        let n = max(r.count, l.count)
+        for i in 0..<n {
+            let rv = i < r.count ? r[i] : 0
+            let lv = i < l.count ? l[i] : 0
+            if rv != lv { return rv > lv }
+        }
+        return false
+    }
+
+    private func fetchGitHubJSON(_ urlString: String) -> [String: Any]? {
+        guard let url = URL(string: urlString) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.setValue("GemiGravityPet/\(currentAppVersion)", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let sem = DispatchSemaphore(value: 0)
+        var result: [String: Any]?
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            defer { sem.signal() }
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let data = data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            result = obj
+        }.resume()
+        _ = sem.wait(timeout: .now() + 12)
+        return result
+    }
+
+    private func checkForUpdates(silent: Bool) {
+        guard !isCheckingUpdate, !isInstallingUpdate else { return }
+        isCheckingUpdate = true
+        refreshStatusBarAppearance()
+
+        let repo = updateRepo
+        let localVersion = currentAppVersion
+        let localSHA = currentCommitSHA
+
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self = self else { return }
+            var found: AvailableUpdate?
+
+            if let rel = self.fetchGitHubJSON("https://api.github.com/repos/\(repo)/releases/latest"),
+               let tag = rel["tag_name"] as? String,
+               self.isVersionNewer(tag, than: localVersion) {
+                var zipURL: String?
+                if let assets = rel["assets"] as? [[String: Any]] {
+                    for asset in assets {
+                        let name = (asset["name"] as? String ?? "").lowercased()
+                        if (name.contains("mac") || name.contains("darwin") || name.contains("gemigravitypet")) && name.hasSuffix(".zip"),
+                           let dl = asset["browser_download_url"] as? String {
+                            zipURL = dl
+                            break
+                        }
+                    }
+                }
+                let tar = (rel["tarball_url"] as? String) ?? "https://codeload.github.com/\(repo)/tar.gz/refs/tags/\(tag)"
+                found = AvailableUpdate(label: tag, zipAssetURL: zipURL, tarballURL: tar, commitSHA: nil)
+            }
+
+            if found == nil,
+               let commit = self.fetchGitHubJSON("https://api.github.com/repos/\(repo)/commits/main"),
+               let fullSHA = commit["sha"] as? String {
+                let shortSHA = String(fullSHA.prefix(7))
+                if !localSHA.isEmpty && shortSHA != localSHA {
+                    found = AvailableUpdate(
+                        label: shortSHA,
+                        zipAssetURL: nil,
+                        tarballURL: "https://codeload.github.com/\(repo)/tar.gz/refs/heads/main",
+                        commitSHA: shortSHA
+                    )
+                }
+            }
+
+            DispatchQueue.main.async {
+                self.isCheckingUpdate = false
+                self.availableUpdate = found
+                self.refreshStatusBarAppearance()
+
+                if let upd = found {
+                    if self.notifiedUpdateLabel != upd.label {
+                        self.notifiedUpdateLabel = upd.label
+                        self.sendMacNotification(
+                            title: "GemiGravity Pet Update",
+                            message: "Update \(upd.label) is ready in the menu bar."
+                        )
+                    }
+                    if !silent {
+                        self.sendStateToWeb(state: "happy", label: "Update ready: \(upd.label)")
+                    }
+                } else if !silent {
+                    self.sendStateToWeb(state: "happy", label: "Up to date (v\(localVersion))")
+                }
+            }
+        }
+    }
+
+    @objc private func installUpdateFromMenu() {
+        guard let upd = availableUpdate, !isInstallingUpdate else { return }
+        isInstallingUpdate = true
+        refreshStatusBarAppearance()
+        sendStateToWeb(state: "working", label: "Downloading update \(upd.label)...")
+
+        let targetApp = Bundle.main.bundlePath
+        let pid = ProcessInfo.processInfo.processIdentifier
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let fm = FileManager.default
+            let tmpDir = (NSTemporaryDirectory() as NSString).appendingPathComponent("gemigravity-update-\(UUID().uuidString)")
+            try? fm.createDirectory(atPath: tmpDir, withIntermediateDirectories: true)
+
+            func fail(_ reason: String) {
+                try? fm.removeItem(atPath: tmpDir)
+                DispatchQueue.main.async {
+                    self.isInstallingUpdate = false
+                    self.refreshStatusBarAppearance()
+                    self.sendStateToWeb(state: "error", label: reason)
+                    self.sendMacNotification(title: "GemiGravity Pet Update", message: reason)
+                }
+            }
+
+            func downloadFile(from urlStr: String, to dest: String) -> Bool {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+                proc.arguments = ["-fsSL", "--max-time", "60", urlStr, "-o", dest]
+                do {
+                    try proc.run()
+                    proc.waitUntilExit()
+                    return proc.terminationStatus == 0 && fm.fileExists(atPath: dest)
+                } catch {
+                    return false
+                }
+            }
+
+            var builtAppPath: String?
+
+            if let zipURL = upd.zipAssetURL {
+                let zipPath = (tmpDir as NSString).appendingPathComponent("update.zip")
+                let unzipDir = (tmpDir as NSString).appendingPathComponent("unzipped")
+                if downloadFile(from: zipURL, to: zipPath) {
+                    let ditto = Process()
+                    ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+                    ditto.arguments = ["-xk", zipPath, unzipDir]
+                    try? ditto.run()
+                    ditto.waitUntilExit()
+                    if ditto.terminationStatus == 0,
+                       let enumerator = fm.enumerator(atPath: unzipDir) {
+                        for case let item as String in enumerator where item.hasSuffix("GemiGravityPet.app") {
+                            builtAppPath = (unzipDir as NSString).appendingPathComponent(item)
+                            break
+                        }
+                    }
+                }
+            }
+
+            if builtAppPath == nil {
+                let tarPath = (tmpDir as NSString).appendingPathComponent("source.tar.gz")
+                let srcDir = (tmpDir as NSString).appendingPathComponent("src")
+                try? fm.createDirectory(atPath: srcDir, withIntermediateDirectories: true)
+                guard downloadFile(from: upd.tarballURL, to: tarPath) else {
+                    fail("Update download failed")
+                    return
+                }
+
+                let tar = Process()
+                tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+                tar.arguments = ["-xzf", tarPath, "-C", srcDir, "--strip-components=1"]
+                try? tar.run()
+                tar.waitUntilExit()
+                guard tar.terminationStatus == 0 else {
+                    fail("Failed to extract update")
+                    return
+                }
+
+                DispatchQueue.main.async {
+                    self.sendStateToWeb(state: "working", label: "Installing update \(upd.label)...")
+                }
+
+                let build = Process()
+                build.executableURL = URL(fileURLWithPath: "/bin/bash")
+                build.arguments = [(srcDir as NSString).appendingPathComponent("build.sh")]
+                build.currentDirectoryURL = URL(fileURLWithPath: srcDir)
+                var env = ProcessInfo.processInfo.environment
+                if let sha = upd.commitSHA {
+                    env["GEMIGRAVITY_COMMIT"] = sha
+                }
+                build.environment = env
+                do {
+                    try build.run()
+                    build.waitUntilExit()
+                } catch {
+                    fail("Build failed (need Xcode CLI tools)")
+                    return
+                }
+                let candidate = (srcDir as NSString).appendingPathComponent("dist/GemiGravityPet.app")
+                guard build.terminationStatus == 0 && fm.fileExists(atPath: candidate) else {
+                    fail("Update build failed")
+                    return
+                }
+                builtAppPath = candidate
+            }
+
+            guard let newApp = builtAppPath, targetApp.hasSuffix(".app") else {
+                fail("Invalid app bundle path")
+                return
+            }
+
+            let escNew = newApp.replacingOccurrences(of: "'", with: "'\\''")
+            let escTarget = targetApp.replacingOccurrences(of: "'", with: "'\\''")
+            let escTmp = tmpDir.replacingOccurrences(of: "'", with: "'\\''")
+            let swapScript = """
+            while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
+            rm -rf '\(escTarget)' && mv '\(escNew)' '\(escTarget)'
+            rm -rf '\(escTmp)'
+            open '\(escTarget)'
+            """
+
+            let helper = Process()
+            helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+            helper.arguments = ["-c", swapScript]
+            do {
+                try helper.run()
+            } catch {
+                fail("Could not launch installer")
+                return
+            }
+
+            DispatchQueue.main.async {
+                self.mobileServer.stop()
+                self.speech.stop()
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     @objc private func quitApp() {
+        updateTimer?.invalidate()
         mobileServer.stop()
         speech.stop()
         NSApp.terminate(nil)

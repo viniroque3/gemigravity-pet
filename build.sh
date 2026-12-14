@@ -6,11 +6,12 @@ APP_DIR="$ROOT_DIR/dist/GemiGravityPet.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
+COMMIT_SHA="${GEMIGRAVITY_COMMIT:-$(git -C "$ROOT_DIR" rev-parse --short=7 HEAD 2>/dev/null || echo "")}"
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS" "$RESOURCES"
 
-cat > "$CONTENTS/Info.plist" << 'EOF'
+cat > "$CONTENTS/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -24,9 +25,13 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
   <key>CFBundleName</key>
   <string>GemiGravity Pet</string>
   <key>CFBundleVersion</key>
-  <string>1.2.0</string>
+  <string>1.3.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.0</string>
+  <string>1.3.0</string>
+  <key>GemiGravityCommit</key>
+  <string>${COMMIT_SHA}</string>
+  <key>GemiGravityRepo</key>
+  <string>viniroque3/gemigravity-pet</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
