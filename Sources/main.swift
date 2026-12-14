@@ -531,7 +531,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var updateTimer: Timer?
     private var notifiedUpdateLabel: String?
     private var currentAppVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.3.0"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
     }
     private var currentCommitSHA: String {
         ((Bundle.main.object(forInfoDictionaryKey: "GemiGravityCommit") as? String) ?? "")
@@ -1457,6 +1457,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         return result
     }
 
+    private func fetchRemoteText(_ urlString: String) -> String? {
+        guard let url = URL(string: urlString) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.setValue("GemiGravityPet/\(currentAppVersion)", forHTTPHeaderField: "User-Agent")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        let sem = DispatchSemaphore(value: 0)
+        var result: String?
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            defer { sem.signal() }
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let data = data,
+                  let str = String(data: data, encoding: .utf8) else { return }
+            result = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.resume()
+        _ = sem.wait(timeout: .now() + 12)
+        return result
+    }
+
+    private func formatVersionLabel(_ raw: String) -> String {
+        let cleaned = raw.trimmingCharacters(in: CharacterSet(charactersIn: "vV \n\r\t"))
+        return cleaned.isEmpty ? raw : "v\(cleaned)"
+    }
+
     private func checkForUpdates(silent: Bool) {
         guard !isCheckingUpdate, !isInstallingUpdate else { return }
         isCheckingUpdate = true
@@ -1464,7 +1487,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
 
         let repo = updateRepo
         let localVersion = currentAppVersion
-        let localSHA = currentCommitSHA
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self = self else { return }
@@ -1485,21 +1507,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                     }
                 }
                 let tar = (rel["tarball_url"] as? String) ?? "https://codeload.github.com/\(repo)/tar.gz/refs/tags/\(tag)"
-                found = AvailableUpdate(label: tag, zipAssetURL: zipURL, tarballURL: tar, commitSHA: nil)
+                found = AvailableUpdate(label: self.formatVersionLabel(tag), zipAssetURL: zipURL, tarballURL: tar, commitSHA: nil)
             }
 
             if found == nil,
-               let commit = self.fetchGitHubJSON("https://api.github.com/repos/\(repo)/commits/main"),
-               let fullSHA = commit["sha"] as? String {
-                let shortSHA = String(fullSHA.prefix(7))
-                if !localSHA.isEmpty && shortSHA != localSHA {
-                    found = AvailableUpdate(
-                        label: shortSHA,
-                        zipAssetURL: nil,
-                        tarballURL: "https://codeload.github.com/\(repo)/tar.gz/refs/heads/main",
-                        commitSHA: shortSHA
-                    )
+               let remoteVersion = self.fetchRemoteText("https://raw.githubusercontent.com/\(repo)/main/VERSION"),
+               self.isVersionNewer(remoteVersion, than: localVersion) {
+                var shortSHA: String?
+                if let commit = self.fetchGitHubJSON("https://api.github.com/repos/\(repo)/commits/main"),
+                   let fullSHA = commit["sha"] as? String {
+                    shortSHA = String(fullSHA.prefix(7))
                 }
+                found = AvailableUpdate(
+                    label: self.formatVersionLabel(remoteVersion),
+                    zipAssetURL: nil,
+                    tarballURL: "https://codeload.github.com/\(repo)/tar.gz/refs/heads/main",
+                    commitSHA: shortSHA
+                )
             }
 
             DispatchQueue.main.async {

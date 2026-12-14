@@ -6,6 +6,8 @@ APP_DIR="$ROOT_DIR/dist/GemiGravityPet.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
+APP_VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION" 2>/dev/null || echo "1.0")"
+[ -z "$APP_VERSION" ] && APP_VERSION="1.0"
 COMMIT_SHA="${GEMIGRAVITY_COMMIT:-$(git -C "$ROOT_DIR" rev-parse --short=7 HEAD 2>/dev/null || echo "")}"
 
 rm -rf "$APP_DIR"
@@ -25,9 +27,9 @@ cat > "$CONTENTS/Info.plist" << EOF
   <key>CFBundleName</key>
   <string>GemiGravity Pet</string>
   <key>CFBundleVersion</key>
-  <string>1.3.0</string>
+  <string>${APP_VERSION}</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.3.0</string>
+  <string>${APP_VERSION}</string>
   <key>GemiGravityCommit</key>
   <string>${COMMIT_SHA}</string>
   <key>GemiGravityRepo</key>
