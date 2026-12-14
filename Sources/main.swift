@@ -4,7 +4,54 @@ import Network
 import Speech
 import AVFoundation
 import CoreImage
+import Security
 import Darwin
+
+enum AgentProvider: String, CaseIterable {
+    case antigravity
+    case claude
+    case chatgpt
+
+    var displayName: String {
+        switch self {
+        case .antigravity: return "Antigravity"
+        case .claude: return "Claude Code"
+        case .chatgpt: return "ChatGPT"
+        }
+    }
+}
+
+enum KeychainStore {
+    private static let service = "dev.gemigravity.pet"
+
+    static func save(_ value: String, account: String) {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func load(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        guard status == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
 
 // MARK: - Key-Capable Floating Transparent Panel
 
@@ -230,8 +277,8 @@ final class LocalHTTPServer {
     private let port: UInt16
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "gemigravity.http")
-    var onStateEvent: ((String, String?) -> Void)?
-    var onPermissionRequest: ((String, String, String, @escaping (String) -> Void) -> Void)?
+    var onStateEvent: ((String, String?, String?) -> Void)?
+    var onPermissionRequest: ((String, String, String, String?, @escaping (String) -> Void) -> Void)?
 
     init(port: UInt16 = 23334) {
         self.port = port
@@ -255,8 +302,8 @@ final class LocalHTTPServer {
         }
     }
 
-    private func sendJSON(_ body: String, on connection: NWConnection) {
-        let http = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+    private func sendJSON(_ body: String, status: String = "200 OK", on connection: NWConnection) {
+        let http = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nConnection: close\r\n\r\n\(body)"
         connection.send(content: http.data(using: .utf8), completion: .contentProcessed { _ in
             connection.cancel()
         })
@@ -267,6 +314,11 @@ final class LocalHTTPServer {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 32768) { [weak self] data, _, _, _ in
             guard let self = self, let data = data, let raw = String(data: data, encoding: .utf8) else {
                 connection.cancel()
+                return
+            }
+
+            if raw.hasPrefix("OPTIONS ") {
+                self.sendJSON("", status: "204 No Content", on: connection)
                 return
             }
 
@@ -281,10 +333,11 @@ final class LocalHTTPServer {
                    let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] {
                     let tool = (json["tool"] as? String) ?? "tool"
                     let detail = (json["detail"] as? String) ?? ""
+                    let provider = json["provider"] as? String
                     let reqId = (json["requestId"] as? String) ?? UUID().uuidString
                     if let handler = self.onPermissionRequest {
                         DispatchQueue.main.async {
-                            handler(reqId, tool, detail) { decision in
+                            handler(reqId, tool, detail, provider) { decision in
                                 self.queue.async {
                                     self.sendJSON("{\"decision\":\"\(decision)\"}", on: connection)
                                 }
@@ -303,8 +356,9 @@ final class LocalHTTPServer {
                    let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
                    let state = json["state"] as? String {
                     let label = json["label"] as? String
+                    let provider = json["provider"] as? String
                     DispatchQueue.main.async {
-                        self.onStateEvent?(state, label)
+                        self.onStateEvent?(state, label, provider)
                     }
                 }
             }
@@ -511,6 +565,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var currentStateName = "idle"
     private var currentStateLabel = "Ready"
     private var lastReplyText = ""
+    private var activeProvider: AgentProvider = {
+        let saved = UserDefaults.standard.string(forKey: "GemiGravityProvider") ?? "antigravity"
+        return AgentProvider(rawValue: saved) ?? .antigravity
+    }()
+    private var activeSkin: String = {
+        UserDefaults.standard.string(forKey: "GemiGravityProvider") ?? "antigravity"
+    }()
+    private var autoSkinEnabled: Bool = {
+        UserDefaults.standard.object(forKey: "GemiGravityAutoSkin") as? Bool ?? true
+    }()
     private let userName: String = {
         let full = NSFullUserName().trimmingCharacters(in: .whitespacesAndNewlines)
         if let first = full.split(separator: " ").first, !first.isEmpty {
@@ -553,6 +617,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         setupPetDragMonitor()
         setupHTTPServer()
         setupAutoUpdater()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self = self else { return }
+            self.evalJS("window.GemiGravity && window.GemiGravity.setProvider('\(self.activeProvider.rawValue)', false);")
+        }
     }
 
     private func setupWindow() {
@@ -649,6 +717,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             if let text = body["text"] as? String {
                 handleCommand(text)
             }
+        case "setProvider":
+            if let rawProv = body["provider"] as? String, let prov = AgentProvider(rawValue: rawProv) {
+                setActiveProvider(prov)
+            }
         case "executeForTopic":
             if let text = body["text"] as? String {
                 let topicId = body["topicId"] as? String ?? ""
@@ -656,7 +728,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                 let projectId = body["projectId"] as? String ?? ""
                 let cwd = body["cwd"] as? String ?? ""
                 let attachments = body["attachments"] as? [String] ?? []
-                executePrompt(text, topicId: topicId, topicTitle: topicTitle, projectId: projectId, cwd: cwd, attachments: attachments)
+                let provStr = body["provider"] as? String ?? activeProvider.rawValue
+                let prov = AgentProvider(rawValue: provStr) ?? activeProvider
+                executePrompt(text, provider: prov, topicId: topicId, topicTitle: topicTitle, projectId: projectId, cwd: cwd, attachments: attachments)
             }
         case "cancelTopicPicker":
             setExpanded(false, focusWindow: false)
@@ -664,7 +738,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             let topicId = body["topicId"] as? String ?? ""
             let title = body["title"] as? String ?? ""
             let cwd = body["cwd"] as? String ?? ""
-            openTopicInAntigravity(topicId: topicId, title: title, cwd: cwd)
+            let provStr = body["provider"] as? String ?? activeProvider.rawValue
+            let prov = AgentProvider(rawValue: provStr) ?? activeProvider
+            openTopic(provider: prov, topicId: topicId, title: title, cwd: cwd)
         case "approvalDecision":
             let reqId = body["requestId"] as? String ?? ""
             let decision = body["decision"] as? String ?? "ask"
@@ -741,6 +817,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         proc.arguments = ["-e", "display notification \"\(escMsg)\" with title \"\(escTitle)\""]
         try? proc.run()
+    }
+
+    private func openTopic(provider: AgentProvider, topicId: String, title: String, cwd: String) {
+        switch provider {
+        case .antigravity:
+            openTopicInAntigravity(topicId: topicId, title: title, cwd: cwd)
+        case .claude:
+            openTopicInClaude(topicId: topicId, title: title, cwd: cwd)
+        case .chatgpt:
+            openTopicInChatGPT(title: title)
+        }
+    }
+
+    private func openTopicInClaude(topicId: String, title: String, cwd: String) {
+        guard let claudePath = resolveExecutable("claude") else {
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "error", label: "Claude CLI not found")
+            sendMacNotification(title: "GemiGravity Pet", message: "Install Claude Code CLI (`claude`) to resume sessions.")
+            return
+        }
+        var cmdParts: [String] = []
+        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+            cmdParts.append("cd '\(cwd.replacingOccurrences(of: "'", with: "'\\''"))'")
+        }
+        if !topicId.isEmpty {
+            cmdParts.append("'\(claudePath)' --resume '\(topicId.replacingOccurrences(of: "'", with: "'\\''"))'")
+        } else {
+            cmdParts.append("'\(claudePath)'")
+        }
+        let appleCmd = cmdParts.joined(separator: " && ")
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-e", "tell application \"Terminal\"\nactivate\ndo script \"\(appleCmd)\"\nend tell"]
+        try? proc.run()
+        setExpanded(false, focusWindow: false)
+        sendStateToWeb(state: "happy", label: "Opened Claude Code")
+    }
+
+    private func openTopicInChatGPT(title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(trimmed, forType: .string)
+        }
+        let appPaths = ["/Applications/ChatGPT.app", "\(homeDir)/Applications/ChatGPT.app"]
+        if let appPath = appPaths.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            proc.arguments = [appPath]
+            try? proc.run()
+        } else if let url = URL(string: "https://chatgpt.com") {
+            NSWorkspace.shared.open(url)
+        }
+        setExpanded(false, focusWindow: false)
+        sendStateToWeb(state: "happy", label: "Opened ChatGPT")
     }
 
     private func openTopicInAntigravity(topicId: String, title: String, cwd: String) {
@@ -861,8 +995,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         evalJS("window.GemiGravity && window.GemiGravity.showTopicPicker(\(topicsJSON), '\(jsEscape(trimmed))');")
     }
 
-    private func executePrompt(_ prompt: String, topicId: String, topicTitle: String, projectId: String, cwd: String, attachments: [String] = []) {
-        let targetLabel = topicTitle.isEmpty ? "New topic" : topicTitle
+    private func executePrompt(_ prompt: String, provider: AgentProvider? = nil, topicId: String, topicTitle: String, projectId: String, cwd: String, attachments: [String] = []) {
+        let targetProvider = provider ?? activeProvider
+        applySkin(targetProvider.rawValue)
+        let targetLabel = topicTitle.isEmpty ? "\(targetProvider.displayName)..." : topicTitle
         sendStateToWeb(state: "thinking", label: targetLabel)
 
         let fullPrompt: String
@@ -874,7 +1010,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let output = self?.runAgyPrompt(fullPrompt, topicId: topicId, projectId: projectId, cwd: cwd, attachments: attachments)
+            let output: String?
+            switch targetProvider {
+            case .antigravity:
+                output = self?.runAgyPrompt(fullPrompt, topicId: topicId, projectId: projectId, cwd: cwd, attachments: attachments)
+            case .claude:
+                output = self?.runClaudePrompt(fullPrompt, topicId: topicId, cwd: cwd)
+            case .chatgpt:
+                output = self?.runChatGPTPrompt(fullPrompt, cwd: cwd)
+            }
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if let text = output, !text.isEmpty {
@@ -885,19 +1029,132 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                     self.sendStateToWeb(state: "happy", label: "\(self.userName), finished: \(shortTask)")
                     self.evalJS("window.GemiGravity && window.GemiGravity.showReply('\(self.jsEscape(text))');")
                 } else {
-                    self.sendStateToWeb(state: "error", label: "\(self.userName), error calling agy")
+                    self.sendStateToWeb(state: "error", label: "\(self.userName), error calling \(targetProvider.displayName)")
                 }
             }
         }
     }
 
-    private func resolveAgyPath() -> String? {
+    private func resolveExecutable(_ name: String) -> String? {
         let candidates = [
-            "\(homeDir)/.local/bin/agy",
-            "/opt/homebrew/bin/agy",
-            "/usr/local/bin/agy"
+            "\(homeDir)/.local/bin/\(name)",
+            "\(homeDir)/.npm-global/bin/\(name)",
+            "/opt/homebrew/bin/\(name)",
+            "/usr/local/bin/\(name)",
+            "/usr/bin/\(name)"
         ]
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    private func resolveAgyPath() -> String? {
+        return resolveExecutable("agy")
+    }
+
+    private func runCLI(_ executable: String, args: [String], cwd: String) -> (Int32, String, String) {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: executable)
+        proc.arguments = args
+        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+            proc.currentDirectoryURL = URL(fileURLWithPath: cwd)
+        }
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "\(homeDir)/.local/bin:\(homeDir)/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        proc.environment = env
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            let outStr = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let errStr = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return (proc.terminationStatus, outStr, errStr)
+        } catch {
+            return (1, "", error.localizedDescription)
+        }
+    }
+
+    private func runClaudePrompt(_ prompt: String, topicId: String, cwd: String) -> String? {
+        guard let claudePath = resolveExecutable("claude") else {
+            return "Claude Code CLI (`claude`) not found. Install it or switch provider in the menu bar."
+        }
+        if !topicId.isEmpty {
+            let (code, out, _) = runCLI(claudePath, args: ["--resume", topicId, "-p", prompt], cwd: cwd)
+            if code == 0 && !out.isEmpty { return out }
+        }
+        let (_, out, err) = runCLI(claudePath, args: ["-p", prompt], cwd: cwd)
+        return !out.isEmpty ? out : (err.isEmpty ? nil : err)
+    }
+
+    private func openAIKey() -> String? {
+        if let saved = KeychainStore.load(account: "openai_api_key"), !saved.isEmpty {
+            return saved
+        }
+        if let envKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !envKey.isEmpty {
+            return envKey
+        }
+        return nil
+    }
+
+    private func runChatGPTPrompt(_ prompt: String, cwd: String) -> String? {
+        // 1) Prefer OpenAI Codex CLI if installed
+        if let codexPath = resolveExecutable("codex") {
+            let (code, out, err) = runCLI(codexPath, args: ["exec", prompt], cwd: cwd)
+            if code == 0 && !out.isEmpty { return out }
+            if !out.isEmpty { return out }
+            if openAIKey() == nil { return err.isEmpty ? "Codex CLI returned no output." : err }
+        }
+
+        // 2) Fallback to direct OpenAI Responses API using Keychain / env OPENAI_API_KEY
+        guard let apiKey = openAIKey() else {
+            return "ChatGPT not configured. Set your OpenAI API Key in Menu Bar → Provider & Skin → Set ChatGPT API Key, or install OpenAI Codex CLI."
+        }
+        guard let url = URL(string: "https://api.openai.com/v1/responses") else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 45)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let model = UserDefaults.standard.string(forKey: "GemiGravityChatGPTModel") ?? "gpt-4.1-mini"
+        let bodyObj: [String: Any] = ["model": model, "input": prompt]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: bodyObj)
+
+        let sem = DispatchSemaphore(value: 0)
+        var reply: String?
+        URLSession.shared.dataTask(with: req) { data, _, err in
+            defer { sem.signal() }
+            if let err = err {
+                reply = "ChatGPT request failed: \(err.localizedDescription)"
+                return
+            }
+            guard let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                reply = "Invalid response from OpenAI API."
+                return
+            }
+            if let errObj = json["error"] as? [String: Any], let msg = errObj["message"] as? String {
+                reply = "OpenAI API error: \(msg)"
+                return
+            }
+            if let direct = json["output_text"] as? String, !direct.isEmpty {
+                reply = direct
+                return
+            }
+            if let outputArr = json["output"] as? [[String: Any]] {
+                var chunks: [String] = []
+                for item in outputArr {
+                    if let content = item["content"] as? [[String: Any]] {
+                        for c in content {
+                            if let t = c["text"] as? String { chunks.append(t) }
+                        }
+                    }
+                }
+                if !chunks.isEmpty { reply = chunks.joined(separator: "\n") }
+            }
+        }.resume()
+        _ = sem.wait(timeout: .now() + 48)
+        return reply
     }
 
     private func runAgyPrompt(_ prompt: String, topicId: String, projectId: String, cwd: String, attachments: [String] = []) -> String? {
@@ -1020,6 +1277,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         menu.addItem(mobileItem)
         menu.addItem(.separator())
 
+        let providerMenu = NSMenu()
+        for prov in AgentProvider.allCases {
+            let item = NSMenuItem(title: prov.displayName, action: #selector(selectProviderFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = prov.rawValue
+            item.state = activeProvider == prov ? .on : .off
+            providerMenu.addItem(item)
+        }
+        providerMenu.addItem(.separator())
+        let autoSkinItem = NSMenuItem(title: "Auto-Switch Skin on Activity", action: #selector(toggleAutoSkin), keyEquivalent: "")
+        autoSkinItem.target = self
+        autoSkinItem.state = autoSkinEnabled ? .on : .off
+        providerMenu.addItem(autoSkinItem)
+
+        let hasKey = openAIKey() != nil
+        let keyItem = NSMenuItem(title: hasKey ? "ChatGPT API Key (Saved)..." : "Set ChatGPT API Key...", action: #selector(configureChatGPTKey), keyEquivalent: "")
+        keyItem.target = self
+        providerMenu.addItem(keyItem)
+
+        let providerItem = NSMenuItem(title: "Provider & Skin (\(activeProvider.displayName))", action: nil, keyEquivalent: "")
+        providerItem.submenu = providerMenu
+        menu.addItem(providerItem)
+
         let statesMenu = NSMenu()
         for (title, state, label) in [
             ("Idle", "idle", ""),
@@ -1139,14 +1419,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
 
     private func setupHTTPServer() {
         server = LocalHTTPServer(port: 23334)
-        server.onStateEvent = { [weak self] state, label in
+        server.onStateEvent = { [weak self] state, label, provider in
             guard let self = self, !self.dndEnabled else { return }
+            if let prov = provider, !prov.isEmpty, self.autoSkinEnabled {
+                self.applySkin(prov)
+            }
             self.sendStateToWeb(state: state, label: label)
         }
-        server.onPermissionRequest = { [weak self] reqId, tool, detail, completion in
+        server.onPermissionRequest = { [weak self] reqId, tool, detail, provider, completion in
             guard let self = self, !self.dndEnabled, self.petApprovalsEnabled else {
                 completion("ask")
                 return
+            }
+            if let prov = provider, !prov.isEmpty, self.autoSkinEnabled {
+                self.applySkin(prov)
             }
             self.showApprovalPrompt(requestId: reqId, tool: tool, detail: detail, completion: completion)
         }
@@ -1159,6 +1445,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             var payload: [String: Any] = [
                 "state": self.currentStateName,
                 "label": self.currentStateLabel,
+                "provider": self.activeProvider.rawValue,
+                "skin": self.activeSkin,
                 "userName": self.userName,
                 "topics": topicsObj,
                 "lastReply": self.lastReplyText
@@ -1395,6 +1683,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
         evalJS("window.GemiGravity && window.GemiGravity.setMiniMode(\(miniMode ? "true" : "false"));")
         statusItem.menu = buildMenu()
+    }
+
+    private func applySkin(_ skin: String) {
+        let valid = ["antigravity", "claude", "chatgpt"].contains(skin) ? skin : "antigravity"
+        activeSkin = valid
+        evalJS("window.GemiGravity && window.GemiGravity.setSkin('\(valid)');")
+    }
+
+    private func setActiveProvider(_ provider: AgentProvider) {
+        activeProvider = provider
+        activeSkin = provider.rawValue
+        UserDefaults.standard.set(provider.rawValue, forKey: "GemiGravityProvider")
+        evalJS("window.GemiGravity && window.GemiGravity.setProvider('\(provider.rawValue)', false);")
+        refreshStatusBarAppearance()
+    }
+
+    @objc private func selectProviderFromMenu(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let prov = AgentProvider(rawValue: raw) else { return }
+        setActiveProvider(prov)
+        sendStateToWeb(state: "idle", label: "\(prov.displayName) skin")
+    }
+
+    @objc private func toggleAutoSkin() {
+        autoSkinEnabled.toggle()
+        UserDefaults.standard.set(autoSkinEnabled, forKey: "GemiGravityAutoSkin")
+        refreshStatusBarAppearance()
+    }
+
+    @objc private func configureChatGPTKey() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "OpenAI API Key (ChatGPT)"
+        alert.informativeText = "Stored securely in your macOS Keychain. Leave empty and click Save to remove."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+
+        let input = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        input.placeholderString = "sk-..."
+        input.stringValue = KeychainStore.load(account: "openai_api_key") ?? ""
+        alert.accessoryView = input
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            let key = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            KeychainStore.save(key, account: "openai_api_key")
+            refreshStatusBarAppearance()
+            sendStateToWeb(state: "happy", label: key.isEmpty ? "API key removed" : "ChatGPT key saved")
+        }
     }
 
     @objc private func togglePetApprovals() {

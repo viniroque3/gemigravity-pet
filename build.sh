@@ -59,6 +59,7 @@ swiftc -O -swift-version 5 \
   -framework Speech \
   -framework AVFoundation \
   -framework CoreImage \
+  -framework Security \
   "$ROOT_DIR/Sources/main.swift" \
   -o "$MACOS/GemiGravityPet"
 

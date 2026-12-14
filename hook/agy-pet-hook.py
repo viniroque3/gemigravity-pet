@@ -85,7 +85,7 @@ def describe_permission(tool: str, args: dict) -> tuple[str, str]:
 
 
 def post_state(state: str, label: str = "") -> None:
-    data = json.dumps({"state": state, "label": label}).encode("utf-8")
+    data = json.dumps({"state": state, "label": label, "provider": "antigravity"}).encode("utf-8")
     req = urllib.request.Request(
         PET_URL,
         data=data,
@@ -148,6 +148,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
                     topics.append({
                         "id": cid,
                         "title": title.strip()[:64],
+                        "provider": "antigravity",
                         "projectId": project_id,
                         "cwd": "",
                         "running": is_running,
@@ -188,6 +189,13 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
                 if prev.get("status") in ("done", "error", "idle"):
                     t["status"] = prev.get("status")
                     t["statusLabel"] = prev.get("statusLabel", "Done")
+        # Preserve today's topics from other providers (Claude Code, ChatGPT/Codex)
+        agy_ids = {t["id"] for t in topics}
+        other_providers = [
+            t for t in existing
+            if isinstance(t, dict) and t.get("id") not in agy_ids and t.get("provider") not in (None, "", "antigravity")
+        ]
+        topics.extend(other_providers)
     elif hook_cid:
         prev = prev_by_id.get(hook_cid, {})
         prev_title = prev.get("title", "")
@@ -197,6 +205,7 @@ def refresh_recent_topics(payload: dict, live_status: str = "", live_label: str 
         current_entry = {
             "id": hook_cid,
             "title": title,
+            "provider": "antigravity",
             "projectId": os.environ.get("ANTIGRAVITY_PROJECT_ID", ""),
             "cwd": hook_cwd,
             "running": st in ("thinking", "working", "planning", "swarm", "searching", "approval"),
@@ -262,7 +271,7 @@ def needs_pet_approval(tool: str, args: dict) -> bool:
 
 
 def request_pet_permission(tool: str, detail: str) -> str:
-    data = json.dumps({"tool": tool, "detail": detail}).encode("utf-8")
+    data = json.dumps({"tool": tool, "detail": detail, "provider": "antigravity"}).encode("utf-8")
     req = urllib.request.Request(
         PET_PERM_URL,
         data=data,

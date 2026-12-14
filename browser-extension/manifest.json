@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "GemiGravity Pet Bridge (ChatGPT & Claude Web)",
+  "version": "1.1.0",
+  "description": "Connects chatgpt.com and claude.ai activity to your local GemiGravity Pet companion (127.0.0.1:23334).",
+  "host_permissions": [
+    "http://127.0.0.1:23334/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

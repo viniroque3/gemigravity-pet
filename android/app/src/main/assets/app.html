@@ -455,11 +455,32 @@
       animation: shadowIdle 3.2s ease-in-out infinite;
     }
 
-    #gemini-crown {
+    #gemini-crown,
+    #claude-crown,
+    #chatgpt-crown {
       transform-origin: 100px 44px;
       animation: crownPulse 3.2s ease-in-out infinite;
       transition: opacity 0.2s;
     }
+
+    #claude-shell, #chatgpt-shell, #claude-crown, #chatgpt-crown { display: none; }
+    body[data-skin="claude"] #ag-shell, body[data-skin="claude"] #gemini-crown { display: none; }
+    body[data-skin="claude"] #claude-shell, body[data-skin="claude"] #claude-crown { display: inline; }
+    body[data-skin="claude"] #ground-shadow { fill: url(#claudeShadowGrad); }
+    body[data-skin="claude"] #pet-visor { fill: #1E1310; stroke: rgba(251,191,146,0.38); }
+    body[data-skin="claude"] .eye-normal rect { fill: url(#claudeEyeGlow); }
+    body[data-skin="claude"] #p1-back, body[data-skin="claude"] #p1-front { fill: #FDE68A; }
+    body[data-skin="claude"] #p2-back, body[data-skin="claude"] #p2-front { fill: #FDBA74; }
+    body[data-skin="claude"] #work-bars { fill: #F59E6C; }
+
+    body[data-skin="chatgpt"] #ag-shell, body[data-skin="chatgpt"] #gemini-crown { display: none; }
+    body[data-skin="chatgpt"] #chatgpt-shell, body[data-skin="chatgpt"] #chatgpt-crown { display: inline; }
+    body[data-skin="chatgpt"] #ground-shadow { fill: url(#chatgptShadowGrad); }
+    body[data-skin="chatgpt"] #pet-visor { fill: #061A14; stroke: rgba(110,231,183,0.4); }
+    body[data-skin="chatgpt"] .eye-normal rect { fill: url(#chatgptEyeGlow); }
+    body[data-skin="chatgpt"] #p1-back, body[data-skin="chatgpt"] #p1-front { fill: #A7F3D0; }
+    body[data-skin="chatgpt"] #p2-back, body[data-skin="chatgpt"] #p2-front { fill: #6EE7B7; }
+    body[data-skin="chatgpt"] #work-bars { fill: #34D399; }
 
     .eye-normal {
       transition: opacity 0.15s;
@@ -494,7 +515,9 @@
       animation: floatThink 1.3s ease-in-out infinite;
     }
 
-    body[data-state="thinking"] #gemini-crown {
+    body[data-state="thinking"] #gemini-crown,
+    body[data-state="thinking"] #claude-crown,
+    body[data-state="thinking"] #chatgpt-crown {
       animation: crownSpin 2.2s linear infinite;
     }
 
@@ -559,7 +582,9 @@
       animation: radarPing 1.6s ease-out infinite;
     }
 
-    body[data-state="approval"] #gemini-crown {
+    body[data-state="approval"] #gemini-crown,
+    body[data-state="approval"] #claude-crown,
+    body[data-state="approval"] #chatgpt-crown {
       opacity: 0;
     }
 
@@ -597,7 +622,9 @@
       opacity: 1;
     }
 
-    body[data-state="error"] #gemini-crown {
+    body[data-state="error"] #gemini-crown,
+    body[data-state="error"] #claude-crown,
+    body[data-state="error"] #chatgpt-crown {
       opacity: 0;
     }
 
@@ -903,7 +930,7 @@
   </style>
 </head>
 
-<body data-state="idle">
+<body data-state="idle" data-skin="antigravity">
   <div class="app">
     <header>
       <div class="brand">GemiGravity Pet</div>
@@ -957,6 +984,42 @@
             <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.5" />
             <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
           </radialGradient>
+          <linearGradient id="claudeBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#F29B73" />
+            <stop offset="50%" stop-color="#D97757" />
+            <stop offset="100%" stop-color="#B04E32" />
+          </linearGradient>
+          <linearGradient id="claudeCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FDE68A" />
+            <stop offset="100%" stop-color="#D97757" />
+          </linearGradient>
+          <radialGradient id="claudeEyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFF" />
+            <stop offset="60%" stop-color="#FDE68A" />
+            <stop offset="100%" stop-color="#F59E0B" />
+          </radialGradient>
+          <radialGradient id="claudeShadowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#D97757" stop-opacity="0.5" />
+            <stop offset="100%" stop-color="#B45309" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="chatgptBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#34D399" />
+            <stop offset="50%" stop-color="#10A37F" />
+            <stop offset="100%" stop-color="#065F46" />
+          </linearGradient>
+          <linearGradient id="chatgptCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#D1FAE5" />
+            <stop offset="100%" stop-color="#10A37F" />
+          </linearGradient>
+          <radialGradient id="chatgptEyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFF" />
+            <stop offset="60%" stop-color="#A7F3D0" />
+            <stop offset="100%" stop-color="#10B981" />
+          </radialGradient>
+          <radialGradient id="chatgptShadowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#10A37F" stop-opacity="0.5" />
+            <stop offset="100%" stop-color="#047857" stop-opacity="0" />
+          </radialGradient>
         </defs>
 
         <ellipse id="ground-shadow" cx="100" cy="176" rx="46" ry="10" fill="url(#shadowGrad)" />
@@ -974,11 +1037,25 @@
             <circle cx="148" cy="34" r="3.5" fill="#60A5FA" />
           </g>
 
-          <path
-            d="M 100,56 C 124,56 146,84 150,120 C 152,138 142,150 128,150 C 118,150 112,141 100,141 C 88,141 82,150 72,150 C 58,150 48,138 50,120 C 54,84 76,56 100,56 Z"
-            fill="url(#agBodyGrad)" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
-          <ellipse cx="100" cy="145" rx="16" ry="4" fill="#38BDF8" opacity="0.65" />
-          <rect x="65" y="92" width="70" height="36" rx="18" fill="#0B1224" stroke="rgba(147,197,253,0.35)"
+          <g id="ag-shell">
+            <path
+              d="M 100,56 C 124,56 146,84 150,120 C 152,138 142,150 128,150 C 118,150 112,141 100,141 C 88,141 82,150 72,150 C 58,150 48,138 50,120 C 54,84 76,56 100,56 Z"
+              fill="url(#agBodyGrad)" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+            <ellipse cx="100" cy="145" rx="16" ry="4" fill="#38BDF8" opacity="0.65" />
+          </g>
+          <g id="claude-shell">
+            <path
+              d="M 100,58 C 130,58 150,76 151,108 C 152,134 140,149 124,149 C 114,149 110,143 100,143 C 90,143 86,149 76,149 C 60,149 48,134 49,108 C 50,76 70,58 100,58 Z"
+              fill="url(#claudeBodyGrad)" stroke="rgba(255,237,213,0.55)" stroke-width="2" />
+            <ellipse cx="100" cy="146" rx="16" ry="4" fill="#FDBA74" opacity="0.65" />
+          </g>
+          <g id="chatgpt-shell">
+            <path
+              d="M 100,57 C 122,57 146,72 150,104 C 153,128 142,148 124,149 L 111,143 L 89,143 L 76,149 C 58,148 47,128 50,104 C 54,72 78,57 100,57 Z"
+              fill="url(#chatgptBodyGrad)" stroke="rgba(209,250,229,0.55)" stroke-width="2" />
+            <ellipse cx="100" cy="146" rx="16" ry="4" fill="#34D399" opacity="0.65" />
+          </g>
+          <rect id="pet-visor" x="65" y="92" width="70" height="36" rx="18" fill="#0B1224" stroke="rgba(147,197,253,0.35)"
             stroke-width="1.5" />
 
           <g class="eye-normal">
@@ -1010,6 +1087,28 @@
           <g id="gemini-crown">
             <path d="M 100,20 Q 100,44 124,44 Q 100,44 100,68 Q 100,44 76,44 Q 100,44 100,20 Z" fill="url(#geminiGrad)"
               stroke="#FFF" stroke-opacity="0.55" stroke-width="1" />
+          </g>
+          <g id="claude-crown">
+            <g transform="translate(100 44)" stroke="url(#claudeCrownGrad)" stroke-linecap="round">
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(30)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" transform="rotate(60)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(90)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" transform="rotate(120)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(150)" />
+              <circle cx="0" cy="0" r="4.6" fill="#FFF7ED" stroke="none" />
+            </g>
+          </g>
+          <g id="chatgpt-crown">
+            <g transform="translate(100 44)" fill="none" stroke="url(#chatgptCrownGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(60)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(120)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(180)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(240)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(300)" />
+              <polygon points="0,-5 4.3,-2.5 4.3,2.5 0,5 -4.3,2.5 -4.3,-2.5" fill="#ECFDF5" stroke="none" />
+            </g>
           </g>
           <g id="error-triangle">
             <path d="M 100,15 L 122,52 Q 124,56 119,56 L 81,56 Q 76,56 78,52 Z" fill="#EF4444" stroke="#FFF"
@@ -1216,7 +1315,14 @@
       statusText.textContent = label || currentState;
     }
 
-    // Preview chips for all 10 animations
+    // Skin switcher chips + preview chips for all 10 animations
+    [['antigravity', '✦ AGY'], ['claude', '✺ Claude'], ['chatgpt', '✿ GPT']].forEach(([sk, lbl]) => {
+      const b = document.createElement('button');
+      b.className = 'prev-chip';
+      b.textContent = lbl;
+      b.onclick = () => { manualPreviewUntil = Date.now() + 12000; body.setAttribute('data-skin', sk); };
+      previewStrip.appendChild(b);
+    });
     [['idle', 'Idle'], ['thinking', 'Thinking'], ['working', 'Working'], ['planning', 'Planning'], ['swarm', 'Swarm'], ['searching', 'Search'], ['approval', 'Approval'], ['happy', 'Happy'], ['error', 'Error'], ['sleeping', 'Sleep']].forEach(([st, lbl]) => {
       const b = document.createElement('button');
       b.className = 'prev-chip';
@@ -1323,6 +1429,9 @@
         connDot.classList.add('on');
         connText.textContent = 'Connected';
         if (Date.now() > manualPreviewUntil) {
+          if (data.skin || data.provider) {
+            body.setAttribute('data-skin', data.skin || data.provider || 'antigravity');
+          }
           setVisualState(data.state || 'idle', data.label || data.state || 'Ready');
         }
         if (data.pendingApproval && data.pendingApproval.requestId) {

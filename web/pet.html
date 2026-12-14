@@ -634,10 +634,212 @@
       transition: opacity 0.3s ease;
     }
 
-    #gemini-crown {
+    #gemini-crown,
+    #claude-crown,
+    #chatgpt-crown {
       transform-origin: 100px 44px;
       animation: crownPulse 3.2s ease-in-out infinite;
       transition: opacity 0.2s ease;
+    }
+
+    /* Skin visibility: Antigravity (default), Claude Code, ChatGPT */
+    #claude-shell,
+    #chatgpt-shell,
+    #claude-crown,
+    #chatgpt-crown {
+      display: none;
+    }
+
+    body[data-skin="claude"] #ag-shell,
+    body[data-skin="claude"] #gemini-crown {
+      display: none;
+    }
+
+    body[data-skin="claude"] #claude-shell,
+    body[data-skin="claude"] #claude-crown {
+      display: inline;
+    }
+
+    body[data-skin="claude"] #ground-shadow {
+      fill: url(#claudeShadowGrad);
+    }
+
+    body[data-skin="claude"] #orbit-back-arc path,
+    body[data-skin="claude"] #orbit-front-arc path {
+      stroke: url(#claudeOrbitGrad);
+    }
+
+    body[data-skin="claude"] #p1-back,
+    body[data-skin="claude"] #p1-front {
+      fill: #FDE68A;
+    }
+
+    body[data-skin="claude"] #p2-back,
+    body[data-skin="claude"] #p2-front {
+      fill: #FDBA74;
+    }
+
+    body[data-skin="claude"] #pet-visor {
+      fill: url(#claudeVisorGrad);
+      stroke: rgba(251, 191, 146, 0.38);
+    }
+
+    body[data-skin="claude"] #eye-pupils rect {
+      fill: url(#claudeEyeGlow);
+    }
+
+    body[data-skin="claude"] #mini-star-left path,
+    body[data-skin="claude"] #mini-star-right path {
+      fill: #F59E6C;
+    }
+
+    body[data-skin="claude"] #hammer-paw {
+      fill: #E5835B;
+      stroke: #FFEDD5;
+    }
+
+    body[data-skin="claude"] #work-bars {
+      fill: #F59E6C;
+    }
+
+    body[data-skin="claude"] .wbar2 {
+      fill: #FCD34D;
+    }
+
+    body[data-skin="chatgpt"] #ag-shell,
+    body[data-skin="chatgpt"] #gemini-crown {
+      display: none;
+    }
+
+    body[data-skin="chatgpt"] #chatgpt-shell,
+    body[data-skin="chatgpt"] #chatgpt-crown {
+      display: inline;
+    }
+
+    body[data-skin="chatgpt"] #ground-shadow {
+      fill: url(#chatgptShadowGrad);
+    }
+
+    body[data-skin="chatgpt"] #orbit-back-arc path,
+    body[data-skin="chatgpt"] #orbit-front-arc path {
+      stroke: url(#chatgptOrbitGrad);
+    }
+
+    body[data-skin="chatgpt"] #p1-back,
+    body[data-skin="chatgpt"] #p1-front {
+      fill: #A7F3D0;
+    }
+
+    body[data-skin="chatgpt"] #p2-back,
+    body[data-skin="chatgpt"] #p2-front {
+      fill: #6EE7B7;
+    }
+
+    body[data-skin="chatgpt"] #pet-visor {
+      fill: url(#chatgptVisorGrad);
+      stroke: rgba(110, 231, 183, 0.4);
+    }
+
+    body[data-skin="chatgpt"] #eye-pupils rect {
+      fill: url(#chatgptEyeGlow);
+    }
+
+    body[data-skin="chatgpt"] #mini-star-left path,
+    body[data-skin="chatgpt"] #mini-star-right path {
+      fill: #34D399;
+    }
+
+    body[data-skin="chatgpt"] #hammer-paw {
+      fill: #19C37D;
+      stroke: #D1FAE5;
+    }
+
+    body[data-skin="chatgpt"] #work-bars {
+      fill: #34D399;
+    }
+
+    body[data-skin="chatgpt"] .wbar2 {
+      fill: #A7F3D0;
+    }
+
+    /* Provider Switcher Pills inside Topic Picker */
+    .provider-strip {
+      display: flex;
+      gap: 4px;
+      padding: 0 2px 6px 2px;
+      border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 4px;
+    }
+
+    .provider-pill {
+      flex: 1;
+      border: 0.5px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.72);
+      border-radius: 7px;
+      padding: 4px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .provider-pill:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #fff;
+    }
+
+    .provider-pill.active[data-provider="antigravity"] {
+      background: rgba(94, 114, 255, 0.28);
+      border-color: rgba(147, 197, 253, 0.55);
+      color: #fff;
+    }
+
+    .provider-pill.active[data-provider="claude"] {
+      background: rgba(217, 119, 87, 0.32);
+      border-color: rgba(251, 191, 146, 0.6);
+      color: #FFF7ED;
+    }
+
+    .provider-pill.active[data-provider="chatgpt"] {
+      background: rgba(16, 163, 127, 0.32);
+      border-color: rgba(110, 231, 183, 0.6);
+      color: #ECFDF5;
+    }
+
+    .provider-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .topic-provider-tag {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    .topic-provider-tag.antigravity {
+      background: rgba(94, 114, 255, 0.24);
+      color: #BFDBFE;
+    }
+
+    .topic-provider-tag.claude {
+      background: rgba(217, 119, 87, 0.28);
+      color: #FED7AA;
+    }
+
+    .topic-provider-tag.chatgpt {
+      background: rgba(16, 163, 127, 0.28);
+      color: #A7F3D0;
     }
 
     #mini-star-left {
@@ -711,7 +913,9 @@
       animation: floatThink 1.3s ease-in-out infinite;
     }
 
-    body[data-state="thinking"] #gemini-crown {
+    body[data-state="thinking"] #gemini-crown,
+    body[data-state="thinking"] #claude-crown,
+    body[data-state="thinking"] #chatgpt-crown {
       animation: crownSpin 2.2s ease-in-out infinite;
     }
 
@@ -738,7 +942,9 @@
       animation: workBounce 0.48s ease-in-out infinite;
     }
 
-    body[data-state="working"] #gemini-crown {
+    body[data-state="working"] #gemini-crown,
+    body[data-state="working"] #claude-crown,
+    body[data-state="working"] #chatgpt-crown {
       animation: crownWork 0.7s ease-in-out infinite;
     }
 
@@ -764,7 +970,9 @@
       opacity: 1;
     }
 
-    body[data-state="happy"] #gemini-crown {
+    body[data-state="happy"] #gemini-crown,
+    body[data-state="happy"] #claude-crown,
+    body[data-state="happy"] #chatgpt-crown {
       animation: crownCelebrate 0.75s ease-in-out infinite;
     }
 
@@ -790,7 +998,9 @@
       opacity: 1;
     }
 
-    body[data-state="error"] #gemini-crown {
+    body[data-state="error"] #gemini-crown,
+    body[data-state="error"] #claude-crown,
+    body[data-state="error"] #chatgpt-crown {
       opacity: 0;
     }
 
@@ -1026,7 +1236,9 @@
       animation: floatThink 1.1s ease-in-out infinite;
     }
 
-    body[data-state="approval"] #gemini-crown {
+    body[data-state="approval"] #gemini-crown,
+    body[data-state="approval"] #claude-crown,
+    body[data-state="approval"] #chatgpt-crown {
       opacity: 0;
     }
 
@@ -1068,7 +1280,9 @@
       opacity: 0.35;
     }
 
-    body[data-state="sleeping"] #gemini-crown {
+    body[data-state="sleeping"] #gemini-crown,
+    body[data-state="sleeping"] #claude-crown,
+    body[data-state="sleeping"] #chatgpt-crown {
       opacity: 0.55;
       animation: sleepBreathe 4.4s ease-in-out infinite;
     }
@@ -1503,7 +1717,7 @@
   </style>
 </head>
 
-<body data-state="idle">
+<body data-state="idle" data-skin="antigravity">
   <div id="stage">
     <!-- Reply Card -->
     <div id="reply-card">
@@ -1511,11 +1725,22 @@
       <span id="reply-text"></span>
     </div>
 
-    <!-- Topic Picker Card (2 most recent active topics) -->
+    <!-- Topic Picker Card -->
     <div id="topic-picker">
       <div class="picker-header">
         <span>Send to which topic?</span>
         <button id="picker-close" class="picker-close" title="Cancel (Esc)">×</button>
+      </div>
+      <div id="provider-strip" class="provider-strip">
+        <button class="provider-pill active" data-provider="antigravity" type="button">
+          <span class="provider-dot" style="background:#60A5FA;"></span>Antigravity
+        </button>
+        <button class="provider-pill" data-provider="claude" type="button">
+          <span class="provider-dot" style="background:#D97757;"></span>Claude
+        </button>
+        <button class="provider-pill" data-provider="chatgpt" type="button">
+          <span class="provider-dot" style="background:#10A37F;"></span>ChatGPT
+        </button>
       </div>
       <div id="topic-list" class="topic-list"></div>
     </div>
@@ -1613,6 +1838,78 @@
             <stop offset="60%" stop-color="#6366F1" stop-opacity="0.22" />
             <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
           </radialGradient>
+          <!-- Claude Code (Anthropic Terracotta-Coral) Gradients -->
+          <linearGradient id="claudeBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#F29B73" />
+            <stop offset="45%" stop-color="#D97757" />
+            <stop offset="100%" stop-color="#B04E32" />
+          </linearGradient>
+          <linearGradient id="claudeRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFF7ED" stop-opacity="0.78" />
+            <stop offset="55%" stop-color="#FDBA74" stop-opacity="0.3" />
+            <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.55" />
+          </linearGradient>
+          <linearGradient id="claudeCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FDE68A" />
+            <stop offset="50%" stop-color="#F59E6C" />
+            <stop offset="100%" stop-color="#D97757" />
+          </linearGradient>
+          <linearGradient id="claudeVisorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#1E1310" />
+            <stop offset="100%" stop-color="#2E1C16" />
+          </linearGradient>
+          <linearGradient id="claudeOrbitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FDBA74" stop-opacity="0.15" />
+            <stop offset="40%" stop-color="#F59E6C" stop-opacity="0.92" />
+            <stop offset="70%" stop-color="#FDE68A" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#FDBA74" stop-opacity="0.15" />
+          </linearGradient>
+          <radialGradient id="claudeEyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="55%" stop-color="#FDE68A" />
+            <stop offset="100%" stop-color="#F59E0B" />
+          </radialGradient>
+          <radialGradient id="claudeShadowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#D97757" stop-opacity="0.55" />
+            <stop offset="60%" stop-color="#B45309" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#B45309" stop-opacity="0" />
+          </radialGradient>
+          <!-- ChatGPT (OpenAI Emerald-Teal) Gradients -->
+          <linearGradient id="chatgptBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#34D399" />
+            <stop offset="45%" stop-color="#10A37F" />
+            <stop offset="100%" stop-color="#065F46" />
+          </linearGradient>
+          <linearGradient id="chatgptRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ECFDF5" stop-opacity="0.78" />
+            <stop offset="55%" stop-color="#6EE7B7" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#10B981" stop-opacity="0.6" />
+          </linearGradient>
+          <linearGradient id="chatgptCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#D1FAE5" />
+            <stop offset="50%" stop-color="#34D399" />
+            <stop offset="100%" stop-color="#10A37F" />
+          </linearGradient>
+          <linearGradient id="chatgptVisorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#061A14" />
+            <stop offset="100%" stop-color="#0D2B22" />
+          </linearGradient>
+          <linearGradient id="chatgptOrbitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#6EE7B7" stop-opacity="0.15" />
+            <stop offset="40%" stop-color="#34D399" stop-opacity="0.92" />
+            <stop offset="70%" stop-color="#A7F3D0" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#6EE7B7" stop-opacity="0.15" />
+          </linearGradient>
+          <radialGradient id="chatgptEyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="55%" stop-color="#A7F3D0" />
+            <stop offset="100%" stop-color="#10B981" />
+          </radialGradient>
+          <radialGradient id="chatgptShadowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#10A37F" stop-opacity="0.55" />
+            <stop offset="60%" stop-color="#047857" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#047857" stop-opacity="0" />
+          </radialGradient>
           <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feMerge>
@@ -1665,8 +1962,42 @@
             <ellipse cx="100" cy="145" rx="16" ry="4" fill="#38BDF8" opacity="0.65" filter="url(#softGlow)" />
           </g>
 
+          <!-- 2B) CLAUDE CODE PET BODY (Warm Terracotta Cushion Silhouette) -->
+          <g id="claude-shell">
+            <path d="M 100,58
+                     C 130,58 150,76 151,108
+                     C 152,134 140,149 124,149
+                     C 114,149 110,143 100,143
+                     C 90,143 86,149 76,149
+                     C 60,149 48,134 49,108
+                     C 50,76 70,58 100,58 Z" fill="url(#claudeBodyGrad)" stroke="url(#claudeRimGrad)" stroke-width="2.2" />
+            <path d="M 72,74 C 86,64 114,64 128,74 C 114,70 86,70 72,74 Z" fill="#FFF7ED" opacity="0.34" />
+            <!-- Subtle Anthropic chest spark -->
+            <g stroke="#FFF7ED" stroke-width="1.6" stroke-linecap="round" opacity="0.55">
+              <line x1="100" y1="131" x2="100" y2="138" />
+              <line x1="96.5" y1="134.5" x2="103.5" y2="134.5" />
+              <line x1="97.6" y1="132.1" x2="102.4" y2="136.9" />
+              <line x1="102.4" y1="132.1" x2="97.6" y2="136.9" />
+            </g>
+            <ellipse cx="100" cy="146" rx="16" ry="4" fill="#FDBA74" opacity="0.65" filter="url(#softGlow)" />
+          </g>
+
+          <!-- 2C) CHATGPT PET BODY (OpenAI Geometric Emerald Pod) -->
+          <g id="chatgpt-shell">
+            <path d="M 100,57
+                     C 122,57 146,72 150,104
+                     C 153,128 142,148 124,149
+                     L 111,143 L 89,143 L 76,149
+                     C 58,148 47,128 50,104
+                     C 54,72 78,57 100,57 Z" fill="url(#chatgptBodyGrad)" stroke="url(#chatgptRimGrad)" stroke-width="2.2" />
+            <path d="M 75,74 C 87,64 113,64 125,74 C 113,70 87,70 75,74 Z" fill="#ECFDF5" opacity="0.32" />
+            <!-- Subtle hexagonal chest emblem -->
+            <polygon points="100,130 105,133 105,138 100,141 95,138 95,133" fill="none" stroke="#D1FAE5" stroke-width="1.4" opacity="0.6" />
+            <ellipse cx="100" cy="146" rx="16" ry="4" fill="#34D399" opacity="0.65" filter="url(#softGlow)" />
+          </g>
+
           <!-- Visor -->
-          <rect x="65" y="92" width="70" height="36" rx="18" fill="url(#visorGrad)" stroke="rgba(147, 197, 253, 0.35)"
+          <rect id="pet-visor" x="65" y="92" width="70" height="36" rx="18" fill="url(#visorGrad)" stroke="rgba(147, 197, 253, 0.35)"
             stroke-width="1.5" />
 
           <!-- Eyes -->
@@ -1713,6 +2044,32 @@
               stroke-width="1" />
           </g>
 
+          <!-- Claude 12-Ray Starburst Crown (Anthropic Logo Inspired) -->
+          <g id="claude-crown" filter="url(#softGlow)">
+            <g transform="translate(100 44)" stroke="url(#claudeCrownGrad)" stroke-linecap="round">
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(30)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" transform="rotate(60)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(90)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.6" transform="rotate(120)" />
+              <line x1="0" y1="-19" x2="0" y2="19" stroke-width="3.2" transform="rotate(150)" />
+              <circle cx="0" cy="0" r="4.6" fill="#FFF7ED" stroke="none" />
+            </g>
+          </g>
+
+          <!-- ChatGPT 6-Petal Hex-Bloom Knot Crown (OpenAI Logo Inspired) -->
+          <g id="chatgpt-crown" filter="url(#softGlow)">
+            <g transform="translate(100 44)" fill="none" stroke="url(#chatgptCrownGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(60)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(120)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(180)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(240)" />
+              <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(300)" />
+              <polygon points="0,-5 4.3,-2.5 4.3,2.5 0,5 -4.3,2.5 -4.3,-2.5" fill="#ECFDF5" stroke="none" opacity="0.9" />
+            </g>
+          </g>
+
           <!-- Error Alert Triangle blinking above head -->
           <g id="error-triangle" filter="url(#softGlow)">
             <path d="M 100,15 L 122,52 Q 124,56 119,56 L 81,56 Q 76,56 78,52 Z" fill="url(#alertGrad)" stroke="#FFF5F5"
@@ -1741,7 +2098,7 @@
             <!-- Mallet highlight band -->
             <rect x="86" y="67" width="28" height="3.5" rx="1.75" fill="#FFFFFF" opacity="0.55" />
             <!-- Cute little hand/paw holding the handle -->
-            <circle cx="100" cy="118" r="7" fill="#60A5FA" stroke="#E0F2FE" stroke-width="1.5" />
+            <circle id="hammer-paw" cx="100" cy="118" r="7" fill="#60A5FA" stroke="#E0F2FE" stroke-width="1.5" />
           </g>
 
           <!-- Tiny tap impact sparks on left and right for thinking hammer -->
@@ -2107,6 +2464,7 @@
       postToSwift({
         action: 'executeForTopic',
         text,
+        provider: activeProvider,
         topicId: topic ? (topic.id || '') : '',
         topicTitle: topic ? (topic.title || '') : '',
         projectId: topic ? (topic.projectId || '') : '',
@@ -2138,14 +2496,17 @@
         const isSel = selectedTopic && selectedTopic.id === t.id;
         btn.className = 'topic-item' + (isSel ? ' selected' : '');
         const sub = t.cwd ? t.cwd.split('/').filter(Boolean).pop() : (t.projectId && t.projectId !== 'outside-of-project' ? t.projectId : 'Recent topic');
+        const prov = t.provider || 'antigravity';
+        const provLabel = prov === 'claude' ? 'Claude' : (prov === 'chatgpt' ? 'GPT' : 'AGY');
         btn.innerHTML = `
         <span class="topic-key">${idx + 1}</span>
         <span class="topic-meta">
           <div class="topic-title"></div>
           <div class="topic-sub"></div>
         </span>
+        <span class="topic-provider-tag ${prov}">${provLabel}</span>
         ${t.running ? '<span class="topic-live" title="Active"></span>' : ''}
-        <span class="topic-open-icon" title="Open in Antigravity" style="font-size:11px;opacity:0.65;padding-left:2px;">↗</span>
+        <span class="topic-open-icon" title="Open topic" style="font-size:11px;opacity:0.65;padding-left:2px;">↗</span>
       `;
         btn.querySelector('.topic-title').textContent = t.title || 'Untitled';
         btn.querySelector('.topic-sub').textContent = sub;
@@ -2157,6 +2518,7 @@
             action: 'openTopicWindow',
             topicId: t.id || '',
             title: t.title || '',
+            provider: prov,
             cwd: t.cwd || ''
           });
         });
@@ -2244,6 +2606,7 @@
       postToSwift({
         action: 'executeForTopic',
         text,
+        provider: activeProvider,
         topicId: selectedTopic ? (selectedTopic.id || '') : '',
         topicTitle: selectedTopic ? (selectedTopic.title || '') : '',
         projectId: selectedTopic ? (selectedTopic.projectId || '') : '',
@@ -2415,8 +2778,44 @@
       }, 210);
     });
 
+    let activeProvider = 'antigravity';
+    const providerPills = document.querySelectorAll('.provider-pill');
+    const PROVIDER_NAMES = {
+      antigravity: 'Antigravity',
+      claude: 'Claude Code',
+      chatgpt: 'ChatGPT'
+    };
+
+    function setSkin(skin) {
+      const normalized = ['antigravity', 'claude', 'chatgpt'].includes(skin) ? skin : 'antigravity';
+      body.dataset.skin = normalized;
+    }
+
+    function setProvider(provider, notifySwift = false) {
+      const normalized = ['antigravity', 'claude', 'chatgpt'].includes(provider) ? provider : 'antigravity';
+      activeProvider = normalized;
+      setSkin(normalized);
+      providerPills.forEach((pill) => {
+        pill.classList.toggle('active', pill.dataset.provider === normalized);
+      });
+      cmdInput.placeholder = `Command for ${PROVIDER_NAMES[normalized]}...`;
+      if (notifySwift) {
+        postToSwift({ action: 'setProvider', provider: normalized });
+      }
+    }
+
+    providerPills.forEach((pill) => {
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setProvider(pill.dataset.provider, true);
+        cmdInput.focus();
+      });
+    });
+
     window.GemiGravity = {
       setState,
+      setSkin,
+      setProvider,
       setMiniMode,
       setScale,
       dismissOverlays,
