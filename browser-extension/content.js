@@ -1,44 +1,70 @@
 (() => {
   const PET_STATE_URL = "http://127.0.0.1:23334/state";
-  const host = location.hostname;
-  const provider = host.includes("claude.ai") ? "claude" : "chatgpt";
+  const host = location.hostname.toLowerCase();
 
-  let lastState = "";
+  let provider = "chatgpt";
+  let displayName = "ChatGPT";
+  if (host.includes("gemini.google.com") || host.includes("aistudio.google.com")) {
+    provider = "antigravity";
+    displayName = "Gemini";
+  } else if (host.includes("claude.ai")) {
+    provider = "claude";
+    displayName = "Claude";
+  }
+
+  let lastKey = "";
   let wasGenerating = false;
 
   function cleanTitle() {
     const raw = (document.title || "")
-      .replace(/\s*[-–|]\s*(ChatGPT|Claude).*$/i, "")
-      .replace(/^(ChatGPT|Claude)\s*[-–|:]?\s*/i, "")
+      .replace(/\s*[-–|]\s*(Google Gemini|Gemini|Google AI Studio|ChatGPT|Claude).*$/i, "")
+      .replace(/^(Google Gemini|Gemini|Google AI Studio|ChatGPT|Claude)\s*[-–|:]?\s*/i, "")
       .trim();
-    if (!raw || raw.toLowerCase() === "new chat") return "";
+    if (!raw || /^(new chat|nova conversa|untitled)$/i.test(raw)) return "";
     return raw.length > 44 ? raw.slice(0, 44).trim() + "…" : raw;
   }
 
   function isGeneratingNow() {
-    if (provider === "chatgpt") {
+    if (provider === "antigravity") {
       return Boolean(
-        document.querySelector('button[data-testid="stop-button"]') ||
-        document.querySelector('button[aria-label*="Stop generating" i]') ||
-        document.querySelector('button[aria-label*="Stop streaming" i]')
+        document.querySelector('button[aria-label*="Stop" i]') ||
+        document.querySelector('button[aria-label*="Parar" i]') ||
+        document.querySelector('button[mattooltip*="Stop" i]') ||
+        document.querySelector('button[mattooltip*="Parar" i]') ||
+        document.querySelector('.stop-icon, .blue-circle-stop, [data-test-id="stop-button"]') ||
+        document.querySelector('model-response[aria-busy="true"], message-content[aria-busy="true"]')
+      );
+    }
+    if (provider === "claude") {
+      return Boolean(
+        document.querySelector('button[aria-label*="Stop" i]') ||
+        document.querySelector('button[aria-label*="Parar" i]') ||
+        document.querySelector('[data-is-streaming="true"]')
       );
     }
     return Boolean(
-      document.querySelector('button[aria-label*="Stop Response" i]') ||
-      document.querySelector('button[aria-label*="Stop generating" i]') ||
-      document.querySelector('[data-is-streaming="true"]')
+      document.querySelector('button[data-testid="stop-button"]') ||
+      document.querySelector('button[aria-label*="Stop" i]') ||
+      document.querySelector('button[aria-label*="Parar" i]')
     );
   }
 
-  function isSearchingNow() {
-    const indicators = document.querySelectorAll('[data-testid*="search" i], [aria-label*="Searching" i]');
-    return indicators.length > 0 && isGeneratingNow();
+  function detectActiveSubstate() {
+    const searchSel = '[data-testid*="search" i], [aria-label*="Searching" i], [aria-label*="Pesquisando" i]';
+    if (document.querySelector(searchSel)) {
+      return { state: "searching", label: `${displayName} searching...` };
+    }
+    const thinkSel = '[data-testid*="thinking" i], [aria-label*="Thinking" i], [aria-label*="Pensando" i], model-thoughts[aria-busy="true"]';
+    if (document.querySelector(thinkSel)) {
+      return { state: "thinking", label: `${displayName} thinking...` };
+    }
+    return { state: "working", label: `${displayName} writing...` };
   }
 
   function postPet(state, label) {
-    const key = `${state}:${label}`;
-    if (key === lastState) return;
-    lastState = key;
+    const key = `${provider}:${state}:${label}`;
+    if (key === lastKey) return;
+    lastKey = key;
     fetch(PET_STATE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -50,18 +76,24 @@
     const generating = isGeneratingNow();
     if (generating) {
       wasGenerating = true;
-      if (isSearchingNow()) {
-        postPet("searching", provider === "claude" ? "Claude searching..." : "ChatGPT searching...");
-      } else {
-        postPet("working", provider === "claude" ? "Claude writing..." : "ChatGPT writing...");
-      }
+      const sub = detectActiveSubstate();
+      postPet(sub.state, sub.label);
     } else if (wasGenerating) {
       wasGenerating = false;
       const title = cleanTitle();
-      const label = title ? `Finished: ${title}` : (provider === "claude" ? "Claude finished!" : "ChatGPT finished!");
+      const label = title ? `Finished: ${title}` : `${displayName} finished!`;
       postPet("happy", label);
     }
   }
+
+  function syncFocusSkin() {
+    if (!document.hidden && !wasGenerating) {
+      postPet("idle", `${displayName} ready`);
+    }
+  }
+
+  document.addEventListener("visibilitychange", syncFocusSkin);
+  window.addEventListener("focus", syncFocusSkin);
 
   const observer = new MutationObserver(() => tick());
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
