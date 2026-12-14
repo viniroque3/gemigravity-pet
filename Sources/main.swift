@@ -637,8 +637,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             setExpanded(false, focusWindow: false)
         case "openTopicWindow":
             let topicId = body["topicId"] as? String ?? ""
+            let title = body["title"] as? String ?? ""
             let cwd = body["cwd"] as? String ?? ""
-            openTopicInAntigravity(topicId: topicId, cwd: cwd)
+            openTopicInAntigravity(topicId: topicId, title: title, cwd: cwd)
         case "approvalDecision":
             let reqId = body["requestId"] as? String ?? ""
             let decision = body["decision"] as? String ?? "ask"
@@ -694,34 +695,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
 
     // MARK: - Recent Topics + Command Execution
 
-    private func openTopicInAntigravity(topicId: String, cwd: String) {
-        let agyBin = resolveAgyPath() ?? "agy"
-        var cmdParts: [String] = []
-        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
-            let escapedCwd = cwd.replacingOccurrences(of: "'", with: "'\\''")
-            cmdParts.append("cd '\(escapedCwd)'")
-        }
-        if !topicId.isEmpty {
-            let escapedId = topicId.replacingOccurrences(of: "'", with: "'\\''")
-            cmdParts.append("'\(agyBin)' --resume '\(escapedId)'")
-        } else {
-            cmdParts.append("'\(agyBin)'")
-        }
-        let fullCmd = cmdParts.joined(separator: " && ")
-        let appleCmd = fullCmd
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
+    private func conversationExistsLocally(_ topicId: String) -> Bool {
+        let trimmed = topicId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.contains("/"),
+              !trimmed.contains("..") else { return false }
+        let fm = FileManager.default
+        let candidates = [
+            "\(homeDir)/.gemini/antigravity/conversations/\(trimmed).db",
+            "\(homeDir)/.gemini/antigravity/conversations/\(trimmed).pb",
+            "\(homeDir)/.gemini/antigravity/brain/\(trimmed)"
+        ]
+        return candidates.contains { fm.fileExists(atPath: $0) }
+    }
 
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(appleCmd)"
-        end tell
-        """
+    private func sendMacNotification(title: String, message: String) {
+        let escTitle = title.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let escMsg = message.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        proc.arguments = ["-e", script]
+        proc.arguments = ["-e", "display notification \"\(escMsg)\" with title \"\(escTitle)\""]
         try? proc.run()
+    }
+
+    private func openTopicInAntigravity(topicId: String, title: String, cwd: String) {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard conversationExistsLocally(topicId) else {
+            setExpanded(false, focusWindow: false)
+            let label = trimmedTitle.isEmpty ? "Conversation not found" : "Not found: \(String(trimmedTitle.prefix(34)))"
+            sendStateToWeb(state: "error", label: label)
+            let msg = trimmedTitle.isEmpty
+                ? "This conversation no longer exists locally."
+                : "Conversation \"\(trimmedTitle)\" was not found locally."
+            sendMacNotification(title: "GemiGravity Pet", message: msg)
+            return
+        }
+
+        if !trimmedTitle.isEmpty {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(trimmedTitle, forType: .string)
+        }
+
+        var args = ["-a", "Antigravity IDE"]
+        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+            args.append(cwd)
+        }
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        proc.arguments = args
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            setExpanded(false, focusWindow: false)
+            if proc.terminationStatus == 0 {
+                let label = trimmedTitle.isEmpty ? "Opened Antigravity IDE" : "Opened IDE · title copied (⌘⇧A)"
+                sendStateToWeb(state: "happy", label: label)
+            } else {
+                sendStateToWeb(state: "error", label: "Antigravity IDE not found")
+                sendMacNotification(title: "GemiGravity Pet", message: "Could not open Antigravity IDE.")
+            }
+        } catch {
+            setExpanded(false, focusWindow: false)
+            sendStateToWeb(state: "error", label: "Failed to open IDE")
+            sendMacNotification(title: "GemiGravity Pet", message: "Could not launch Antigravity IDE.")
+        }
     }
 
     private func loadRecentTopicsJSON() -> String {
