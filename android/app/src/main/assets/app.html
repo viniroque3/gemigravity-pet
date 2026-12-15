@@ -2,10 +2,58 @@
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>GemiGravity Pet</title>
   <style>
+    :root {
+      /* Material 3 Dynamic Dark Palette — Antigravity (Default Blue-Violet) */
+      --m3-bg: #111318;
+      --m3-surface-low: #191C24;
+      --m3-surface: #1E222C;
+      --m3-surface-high: #232734;
+      --m3-outline: #323746;
+      --m3-text: #E2E2E9;
+      --m3-text-muted: #9DA3B4;
+      --m3-primary: #A8C7FA;
+      --m3-on-primary: #062E6F;
+      --m3-primary-container: #232D47;
+      --m3-on-primary-container: #D3E3FD;
+      --m3-seg-active: #2C3E6B;
+    }
+
+    body[data-skin="claude"] {
+      /* Material 3 Dynamic Dark Palette — Claude Code (Warm Terracotta) */
+      --m3-bg: #171210;
+      --m3-surface-low: #221A17;
+      --m3-surface: #281F1B;
+      --m3-surface-high: #312621;
+      --m3-outline: #42332D;
+      --m3-text: #F5E6DF;
+      --m3-text-muted: #B8A399;
+      --m3-primary: #FFB597;
+      --m3-on-primary: #421403;
+      --m3-primary-container: #4A271B;
+      --m3-on-primary-container: #FFDBC9;
+      --m3-seg-active: #5C2F20;
+    }
+
+    body[data-skin="chatgpt"] {
+      /* Material 3 Dynamic Dark Palette — ChatGPT (Emerald Teal) */
+      --m3-bg: #0E1513;
+      --m3-surface-low: #15201D;
+      --m3-surface: #1A2824;
+      --m3-surface-high: #20312C;
+      --m3-outline: #2C423B;
+      --m3-text: #DCECE6;
+      --m3-text-muted: #8FAEA3;
+      --m3-primary: #6EE7B7;
+      --m3-on-primary: #023828;
+      --m3-primary-container: #133B2F;
+      --m3-on-primary-container: #A7F3D0;
+      --m3-seg-active: #164C3C;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -13,465 +61,603 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html,
-    body {
-      height: 100%;
-      background: #111318;
-      color: #f5f5f7;
-      font-family: -apple-system, Roboto, "Inter", sans-serif;
-      overflow-x: hidden;
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: var(--m3-bg);
+      color: var(--m3-text);
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
     .app {
-      min-height: 100%;
-      padding: 14px 16px 18px;
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      padding: 12px 16px 92px;
       gap: 12px;
     }
 
-    header {
+    /* ---- M3 Top App Bar ---- */
+    .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding: 4px 2px;
+      gap: 10px;
     }
 
     .brand {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 21px;
+      font-weight: 600;
       letter-spacing: -0.02em;
+      color: var(--m3-text);
     }
 
-    .header-right {
+    .top-actions {
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .conn-badge {
+    .conn-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
+      gap: 7px;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 17px;
+      background: var(--m3-surface-high);
+      border: 1px solid var(--m3-outline);
+      color: var(--m3-text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
+    }
+
+    .conn-pill.connected {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.38);
+      color: #A7F3D0;
     }
 
     .conn-dot {
-      width: 7px;
-      height: 7px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      background: #ff453a;
+      background: #F87171;
     }
 
-    .conn-dot.on {
-      background: #30d158;
-    }
-
-    /* Connection Drawer */
-    #connect-panel {
-      display: none;
-      background: rgba(28, 28, 32, 0.96);
-      border: 0.5px solid rgba(255, 255, 255, 0.16);
-      border-radius: 16px;
-      padding: 12px;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    #connect-panel.open {
-      display: flex;
-    }
-
-    .cfg-hint {
-      font-size: 11.5px;
-      color: rgba(255, 255, 255, 0.62);
-      line-height: 1.35;
-    }
-
-    .cfg-input {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 0.5px solid rgba(255, 255, 255, 0.14);
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .cfg-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .cfg-btn {
-      flex: 1;
-      height: 36px;
-      border-radius: 10px;
-      border: none;
-      background: #f5f5f7;
-      color: #111318;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .cfg-btn.sec {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-
-    #mdns-pill {
-      display: none;
-      font-size: 11.5px;
-      color: #30d158;
-      background: rgba(48, 209, 88, 0.14);
-      padding: 6px 10px;
-      border-radius: 9px;
-    }
-
-    /* Pet Hero Card */
-    .pet-card {
-      background: rgba(28, 28, 32, 0.92);
-      border: 0.5px solid rgba(255, 255, 255, 0.12);
-      border-radius: 22px;
-      padding: 14px 12px 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    svg#pet {
-      width: 176px;
-      height: 176px;
-      overflow: visible;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 13px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 0.5px solid rgba(255, 255, 255, 0.12);
-      font-size: 12.5px;
-      font-weight: 500;
-      text-align: center;
-      max-width: 100%;
-      line-height: 1.35;
-    }
-
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #8e8e93;
-      flex-shrink: 0;
-    }
-
-    /* Preview strip */
-    .preview-strip {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
-
-    .preview-strip::-webkit-scrollbar {
-      display: none;
-    }
-
-    .prev-chip {
-      flex-shrink: 0;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 0.5px solid rgba(255, 255, 255, 0.1);
-      color: rgba(255, 255, 255, 0.78);
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .prev-chip.active {
-      background: rgba(79, 172, 254, 0.22);
-      border-color: rgba(79, 172, 254, 0.6);
-      color: #fff;
-    }
-
-    /* Approval Card */
-    #approval-box {
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      background: rgba(36, 32, 22, 0.96);
-      border: 1px solid rgba(255, 214, 10, 0.45);
-      border-radius: 16px;
-      padding: 12px;
-    }
-
-    #approval-box.visible {
-      display: flex;
-    }
-
-    .ap-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #ffd60a;
-    }
-
-    .ap-tool {
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.65);
-    }
-
-    .ap-detail {
-      background: rgba(255, 255, 255, 0.07);
-      border-radius: 9px;
-      padding: 8px 10px;
-      font-size: 12.5px;
-      line-height: 1.4;
-    }
-
-    .ap-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .ap-btn {
-      flex: 1;
-      height: 38px;
-      border-radius: 10px;
-      border: none;
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-
-    .ap-allow {
-      background: #30d158;
-      color: #0a180e;
-    }
-
-    .ap-deny {
-      background: rgba(255, 69, 58, 0.22);
-      color: #ff6961;
-      border: 0.5px solid rgba(255, 69, 58, 0.38);
-    }
-
-    /* Reply Card */
-    #reply-box {
-      display: none;
-      background: rgba(28, 28, 32, 0.92);
-      border: 0.5px solid rgba(255, 255, 255, 0.12);
-      border-radius: 15px;
-      padding: 11px 13px;
-      font-size: 12.5px;
-      line-height: 1.42;
-      max-height: 150px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    #reply-box.visible {
-      display: block;
-    }
-
-    /* Topics */
-    .section-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.52);
-      margin-bottom: 5px;
-    }
-
-    .topics {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-
-    .topic-btn {
-      width: 100%;
-      text-align: left;
-      padding: 9px 11px;
-      border-radius: 11px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #f5f5f7;
-      font-size: 12.5px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .topic-btn.selected {
-      background: rgba(79, 172, 254, 0.16);
-      border-color: rgba(79, 172, 254, 0.65);
-    }
-
-    .topic-title-txt {
-      flex: 1;
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .topic-status {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: rgba(255, 255, 255, 0.75);
-    }
-
-    .topic-status .ts-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #8e8e93;
-    }
-
-    .topic-status.st-working,
-    .topic-status.st-thinking,
-    .topic-status.st-planning,
-    .topic-status.st-swarm,
-    .topic-status.st-searching {
-      background: rgba(10, 132, 255, 0.2);
-      color: #64d2ff;
-    }
-
-    .topic-status.st-working .ts-dot,
-    .topic-status.st-thinking .ts-dot,
-    .topic-status.st-planning .ts-dot,
-    .topic-status.st-swarm .ts-dot,
-    .topic-status.st-searching .ts-dot {
-      background: #64d2ff;
-      animation: crownPulse 1s ease-in-out infinite;
-    }
-
-    .topic-status.st-done {
-      background: rgba(48, 209, 88, 0.18);
-      color: #30d158;
-    }
-
-    .topic-status.st-done .ts-dot {
-      background: #30d158;
-    }
-
-    .topic-status.st-approval {
-      background: rgba(255, 214, 10, 0.2);
-      color: #ffd60a;
-    }
-
-    .topic-status.st-approval .ts-dot {
-      background: #ffd60a;
-    }
-
-    .topic-status.st-error {
-      background: rgba(255, 69, 58, 0.2);
-      color: #ff6961;
-    }
-
-    .topic-status.st-error .ts-dot {
-      background: #ff453a;
-    }
-
-    /* Bottom Command Bar */
-    .spacer {
-      flex: 1;
-    }
-
-    .cmd-bar {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 5px 5px 14px;
-      border-radius: 999px;
-      background: rgba(28, 28, 32, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-    }
-
-    .cmd-bar input {
-      flex: 1;
-      min-width: 0;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: #fff;
-      font-size: 14.5px;
-    }
-
-    .cmd-bar input::placeholder {
-      color: rgba(255, 255, 255, 0.42);
+    .conn-pill.connected .conn-dot {
+      background: #34D399;
     }
 
     .icon-btn {
       width: 36px;
       height: 36px;
-      border-radius: 50%;
+      border-radius: 18px;
       border: none;
+      background: var(--m3-surface-high);
+      color: var(--m3-text);
+      font-size: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
+    }
+
+    /* ---- M3 Update Banner ---- */
+    .update-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 20px;
+      background: var(--m3-primary-container);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--m3-on-primary-container);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .update-banner.visible {
+      display: flex;
+    }
+
+    .update-btn {
+      border: none;
+      border-radius: 16px;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ---- M3 Hero Pet Stage Card ---- */
+    .hero-card {
+      background: var(--m3-surface-low);
+      border: 1px solid var(--m3-outline);
+      border-radius: 28px;
+      padding: 14px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* M3 Segmented Button */
+    .segmented {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 3px;
+      border-radius: 20px;
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline);
+      gap: 3px;
+    }
+
+    .seg-btn {
+      height: 34px;
+      border: none;
+      border-radius: 17px;
+      background: transparent;
+      color: var(--m3-text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--m3-seg-active);
+      color: var(--m3-on-primary-container);
+    }
+
+    #pet-svg {
+      width: 174px;
+      height: 174px;
+      overflow: visible;
+    }
+
+    /* M3 AssistChip Status */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 16px;
+      background: var(--m3-surface-high);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--m3-text);
+      max-width: 100%;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #38BDF8;
       flex-shrink: 0;
     }
 
-    #mic-btn {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+    #status-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    #send-btn {
-      background: #f5f5f7;
-      color: #111318;
+    /* M3 FilterChips (Preview Strip) */
+    .chip-strip {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 4px 2px 0;
+      scrollbar-width: none;
     }
 
-    /* ---- PET SVG ANIMATIONS (ALL 10 STATES) ---- */
-    #mascot-body {
-      transform-origin: 100px 108px;
-      animation: floatIdle 3.2s ease-in-out infinite;
+    .chip-strip::-webkit-scrollbar {
+      display: none;
     }
 
-    #ground-shadow {
-      transform-origin: 100px 176px;
-      animation: shadowIdle 3.2s ease-in-out infinite;
+    .m3-chip {
+      flex-shrink: 0;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--m3-outline);
+      background: var(--m3-surface);
+      color: var(--m3-text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
     }
 
-    #gemini-crown,
-    #claude-crown,
-    #chatgpt-crown {
-      transform-origin: 100px 44px;
-      animation: crownPulse 3.2s ease-in-out infinite;
-      transition: opacity 0.2s;
+    .m3-chip.active {
+      background: var(--m3-primary-container);
+      border-color: transparent;
+      color: var(--m3-on-primary-container);
     }
 
-    #claude-shell, #chatgpt-shell, #claude-crown, #chatgpt-crown { display: none; }
+    /* ---- Reply Card ---- */
+    .reply-card {
+      display: none;
+      background: var(--m3-surface-low);
+      border: 1px solid var(--m3-outline);
+      border-radius: 22px;
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--m3-text);
+      white-space: pre-wrap;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .reply-card.visible {
+      display: block;
+    }
+
+    /* ---- Today's Topics Section ---- */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 0;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--m3-text-muted);
+    }
+
+    .new-topic-chip {
+      border: none;
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 15px;
+      background: var(--m3-surface-high);
+      color: var(--m3-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .new-topic-chip.selected {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .topics-card {
+      background: var(--m3-surface-low);
+      border: 1px solid var(--m3-outline);
+      border-radius: 24px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .topic-row {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      background: var(--m3-surface);
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--m3-text);
+      transition: background 0.15s ease;
+    }
+
+    .topic-row.selected {
+      background: var(--m3-primary-container);
+    }
+
+    .prov-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .prov-avatar.antigravity { background: #2D4073; color: #D3E3FD; }
+    .prov-avatar.claude { background: #5A2F22; color: #FED7AA; }
+    .prov-avatar.chatgpt { background: #124738; color: #A7F3D0; }
+
+    .topic-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .topic-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topic-sub {
+      font-size: 11.5px;
+      color: var(--m3-text-muted);
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+
+    .status-badge.running { background: rgba(59, 130, 246, 0.22); color: #93C5FD; }
+    .status-badge.done { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; }
+    .status-badge.approval { background: rgba(245, 158, 11, 0.22); color: #FCD34D; }
+    .status-badge.error { background: rgba(239, 68, 68, 0.22); color: #FCA5A5; }
+
+    .empty-topics {
+      padding: 18px 12px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--m3-text-muted);
+    }
+
+    /* ---- M3 Modal Bottom Sheets (Approval & Wi-Fi Connect) ---- */
+    .sheet-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.56);
+      z-index: 40;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .m3-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: var(--m3-surface);
+      border: 1px solid var(--m3-outline);
+      border-radius: 28px;
+      padding: 12px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--m3-outline);
+      margin: 0 auto 2px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sheet-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #FCD34D;
+    }
+
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .sheet-sub {
+      font-size: 12px;
+      color: var(--m3-text-muted);
+      margin-top: 2px;
+    }
+
+    .code-box {
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline);
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--m3-primary);
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    .sheet-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .m3-btn-outlined {
+      height: 46px;
+      border-radius: 23px;
+      border: 1.5px solid #F87171;
+      background: transparent;
+      color: #FCA5A5;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .m3-btn-tonal {
+      height: 46px;
+      border-radius: 23px;
+      border: none;
+      background: var(--m3-surface-high);
+      color: var(--m3-text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .m3-btn-filled {
+      height: 46px;
+      border-radius: 23px;
+      border: none;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .m3-input {
+      width: 100%;
+      height: 48px;
+      border-radius: 16px;
+      border: 1.5px solid var(--m3-outline);
+      background: var(--m3-bg);
+      color: var(--m3-text);
+      padding: 0 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .m3-input:focus {
+      border-color: var(--m3-primary);
+    }
+
+    .mdns-pill {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      color: #A7F3D0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .cfg-error {
+      display: none;
+      color: #FCA5A5;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    /* ---- M3 Docked Bottom Command Bar ---- */
+    .bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 10px 16px 16px;
+      background: linear-gradient(to top, var(--m3-bg) 75%, transparent);
+      display: flex;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .cmd-pill {
+      width: 100%;
+      max-width: 488px;
+      height: 56px;
+      border-radius: 28px;
+      background: var(--m3-surface-high);
+      border: 1px solid var(--m3-outline);
+      display: flex;
+      align-items: center;
+      padding: 0 8px 0 18px;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .cmd-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--m3-text);
+      font-size: 14.5px;
+      outline: none;
+    }
+
+    .cmd-input::placeholder {
+      color: var(--m3-text-muted);
+    }
+
+    .mic-fab {
+      width: 40px;
+      height: 40px;
+      border-radius: 20px;
+      border: none;
+      background: var(--m3-surface);
+      color: var(--m3-on-primary-container);
+      font-size: 17px;
+      cursor: pointer;
+    }
+
+    .send-fab {
+      width: 40px;
+      height: 40px;
+      border-radius: 20px;
+      border: none;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* ---- SVG Mascot Skins & Animations ---- */
+    #mascot-body { transform-origin: 100px 112px; animation: floatIdle 3.2s ease-in-out infinite; }
+    #ground-shadow { transform-origin: 100px 176px; animation: shadowIdle 3.2s ease-in-out infinite; }
+    #gemini-crown, #claude-crown, #chatgpt-crown { transform-origin: 100px 44px; animation: crownPulse 3.2s ease-in-out infinite; transition: opacity 0.2s; }
+
+    #claude-shell, #chatgpt-shell, #claude-crown, #chatgpt-crown, .mini-claude-parts { display: none; }
     body[data-skin="claude"] #ag-shell, body[data-skin="claude"] #gemini-crown { display: none; }
-    body[data-skin="claude"] #claude-shell, body[data-skin="claude"] #claude-crown { display: inline; }
+    body[data-skin="claude"] #claude-shell, body[data-skin="claude"] #claude-crown, body[data-skin="claude"] .mini-claude-parts { display: inline; }
     body[data-skin="claude"] #ground-shadow { fill: url(#claudeShadowGrad); }
     body[data-skin="claude"] #pet-visor { fill: #1E1310; stroke: rgba(251,191,146,0.38); }
     body[data-skin="claude"] .eye-normal rect { fill: url(#claudeEyeGlow); }
     body[data-skin="claude"] #p1-back, body[data-skin="claude"] #p1-front { fill: #FDE68A; }
     body[data-skin="claude"] #p2-back, body[data-skin="claude"] #p2-front { fill: #FDBA74; }
     body[data-skin="claude"] #work-bars { fill: #F59E6C; }
+    body[data-skin="claude"] .mini-sub-body { fill: url(#claudeBodyGrad); }
+    body[data-skin="claude"] .mini-sub-visor { fill: #1E1310; }
+    body[data-skin="claude"] .mini-sub-eye { fill: #FDE68A; }
+    body[data-skin="claude"] #baton-paw { fill: #E5835B; }
 
     body[data-skin="chatgpt"] #ag-shell, body[data-skin="chatgpt"] #gemini-crown { display: none; }
     body[data-skin="chatgpt"] #chatgpt-shell, body[data-skin="chatgpt"] #chatgpt-crown { display: inline; }
@@ -481,620 +667,133 @@
     body[data-skin="chatgpt"] #p1-back, body[data-skin="chatgpt"] #p1-front { fill: #A7F3D0; }
     body[data-skin="chatgpt"] #p2-back, body[data-skin="chatgpt"] #p2-front { fill: #6EE7B7; }
     body[data-skin="chatgpt"] #work-bars { fill: #34D399; }
-
-    .mini-claude-parts { display: none; }
-    body[data-skin="claude"] .mini-claude-parts { display: inline; }
-    body[data-skin="claude"] .mini-sub-body { fill: url(#claudeBodyGrad); }
-    body[data-skin="claude"] .mini-sub-visor { fill: #1E1310; }
-    body[data-skin="claude"] .mini-sub-eye { fill: #FDE68A; }
-    body[data-skin="claude"] #baton-paw { fill: #E5835B; }
     body[data-skin="chatgpt"] .mini-sub-body { fill: url(#chatgptBodyGrad); }
     body[data-skin="chatgpt"] .mini-sub-visor { fill: #061A14; }
     body[data-skin="chatgpt"] .mini-sub-eye { fill: #6EE7B7; }
     body[data-skin="chatgpt"] #baton-paw { fill: #19C37D; }
 
-    .eye-normal {
-      transition: opacity 0.15s;
-    }
-
-    .eye-happy,
-    .eye-error,
-    .eye-sleep,
-    #zzz-group,
-    #burst-group,
-    #work-bars,
-    #error-triangle,
-    #think-hammer,
-    #plan-group,
-    #swarm-group,
-    #search-group,
-    #approval-badge {
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-
-    #error-triangle,
-    #approval-badge {
-      transform-origin: 100px 36px;
-    }
-
-    #think-hammer {
-      transform-origin: 100px 128px;
-    }
-
-    body[data-state="thinking"] #mascot-body {
-      animation: floatThink 1.3s ease-in-out infinite;
-    }
-
-    body[data-state="thinking"] #gemini-crown,
-    body[data-state="thinking"] #claude-crown,
-    body[data-state="thinking"] #chatgpt-crown {
-      animation: crownSpin 2.2s linear infinite;
-    }
-
-    body[data-state="thinking"] #think-hammer {
-      opacity: 1;
-      animation: hammerSwing 1.3s ease-in-out infinite;
-    }
-
-    body[data-state="working"] #mascot-body {
-      animation: workBounce 0.48s ease-in-out infinite;
-    }
-
-    body[data-state="working"] #work-bars {
-      opacity: 1;
-    }
-
-    body[data-state="planning"] #mascot-body {
-      animation: floatThink 2.2s ease-in-out infinite;
-    }
-
-    body[data-state="planning"] #plan-group {
-      opacity: 1;
-    }
-
-    body[data-state="planning"] #plan-pencil {
-      animation: pencilSketch 1.4s ease-in-out infinite;
-    }
-
-    body[data-state="swarm"] #mascot-body {
-      animation: conductLead 1s ease-in-out infinite;
-    }
-
-    body[data-state="swarm"] #swarm-group {
-      opacity: 1;
-    }
-
-    body[data-state="swarm"] #conductor-baton {
-      animation: batonWave 1s ease-in-out infinite;
-    }
-
-    body[data-state="swarm"] #subagent-1 {
-      animation: subHop 0.72s ease-in-out infinite;
-    }
-
-    body[data-state="swarm"] #subagent-2 {
-      animation: subHop 0.72s ease-in-out infinite 0.24s;
-    }
-
-    body[data-state="swarm"] #subagent-3 {
-      animation: subHop 0.72s ease-in-out infinite 0.48s;
-    }
-
-    body[data-state="searching"] #search-group {
-      opacity: 1;
-    }
-
-    body[data-state="searching"] #search-loupe {
-      animation: loupeScan 2s ease-in-out infinite;
-    }
-
-    body[data-state="searching"] .radar-ring {
-      animation: radarPing 1.6s ease-out infinite;
-    }
-
-    body[data-state="approval"] #gemini-crown,
-    body[data-state="approval"] #claude-crown,
-    body[data-state="approval"] #chatgpt-crown {
-      opacity: 0;
-    }
-
-    body[data-state="approval"] #approval-badge {
-      opacity: 1;
-      animation: alertBlink 0.9s ease-in-out infinite;
-    }
-
-    body[data-state="happy"] #mascot-body {
-      animation: happyJump 0.75s ease-in-out infinite;
-    }
-
-    body[data-state="happy"] .eye-normal {
-      opacity: 0;
-    }
-
-    body[data-state="happy"] .eye-happy {
-      opacity: 1;
-    }
-
-    body[data-state="happy"] #burst-group {
-      opacity: 1;
-      animation: burstPop 0.9s ease-out infinite;
-    }
-
-    body[data-state="error"] #mascot-body {
-      animation: errorShake 0.46s ease-in-out infinite;
-    }
-
-    body[data-state="error"] .eye-normal {
-      opacity: 0;
-    }
-
-    body[data-state="error"] .eye-error {
-      opacity: 1;
-    }
-
-    body[data-state="error"] #gemini-crown,
-    body[data-state="error"] #claude-crown,
-    body[data-state="error"] #chatgpt-crown {
-      opacity: 0;
-    }
-
-    body[data-state="error"] #error-triangle {
-      opacity: 1;
-      animation: alertBlink 0.55s steps(1, end) infinite;
-    }
-
-    body[data-state="sleeping"] #mascot-body {
-      animation: sleepBreathe 4.4s ease-in-out infinite;
-    }
-
-    body[data-state="sleeping"] .eye-normal {
-      opacity: 0;
-    }
-
-    body[data-state="sleeping"] .eye-sleep {
-      opacity: 1;
-    }
-
-    body[data-state="sleeping"] #zzz-group {
-      opacity: 1;
-    }
-
-    .z1 {
-      animation: zFloat 2.8s ease-in-out infinite;
-    }
-
-    .z2 {
-      animation: zFloat 2.8s ease-in-out infinite 0.7s;
-    }
-
-    .z3 {
-      animation: zFloat 2.8s ease-in-out infinite 1.4s;
-    }
-
-    .wbar1 {
-      animation: barBounce 0.45s ease-in-out infinite alternate;
-      transform-origin: center bottom;
-    }
-
-    .wbar2 {
-      animation: barBounce 0.45s ease-in-out infinite alternate 0.15s;
-      transform-origin: center bottom;
-    }
-
-    .wbar3 {
-      animation: barBounce 0.45s ease-in-out infinite alternate 0.3s;
-      transform-origin: center bottom;
-    }
-
-    @keyframes floatIdle {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(-7px);
-      }
-    }
-
-    @keyframes shadowIdle {
-
-      0%,
-      100% {
-        transform: scale(1);
-        opacity: 0.4;
-      }
-
-      50% {
-        transform: scale(0.84);
-        opacity: 0.22;
-      }
-    }
-
-    @keyframes floatThink {
-
-      0%,
-      100% {
-        transform: translateY(-2px) rotate(-2.5deg);
-      }
-
-      50% {
-        transform: translateY(-2px) rotate(2.5deg);
-      }
-    }
-
-    @keyframes hammerSwing {
-
-      0%,
-      100% {
-        transform: rotate(-48deg);
-      }
-
-      50% {
-        transform: rotate(48deg);
-      }
-    }
-
-    @keyframes workBounce {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(-5px);
-      }
-    }
-
-    @keyframes pencilSketch {
-
-      0%,
-      100% {
-        transform: translate(0, 0);
-      }
-
-      50% {
-        transform: translate(14px, 8px);
-      }
-    }
-
-    @keyframes conductLead {
-
-      0%,
-      100% {
-        transform: translateY(0) rotate(-2deg);
-      }
-
-      50% {
-        transform: translateY(-6px) rotate(2deg);
-      }
-    }
-
-    @keyframes batonWave {
-
-      0%,
-      100% {
-        transform: rotate(-28deg);
-      }
-
-      50% {
-        transform: rotate(24deg);
-      }
-    }
-
-    @keyframes subHop {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(-9px);
-      }
-    }
-
-    @keyframes loupeScan {
-
-      0%,
-      100% {
-        transform: translate(-10px, -4px);
-      }
-
-      50% {
-        transform: translate(14px, 8px);
-      }
-    }
-
-    @keyframes radarPing {
-      0% {
-        transform: scale(0.75);
-        opacity: 0.85;
-      }
-
-      100% {
-        transform: scale(1.65);
-        opacity: 0;
-      }
-    }
-
-    @keyframes happyJump {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      40% {
-        transform: translateY(-16px);
-      }
-    }
-
-    @keyframes errorShake {
-
-      0%,
-      100% {
-        transform: translateX(0);
-      }
-
-      25% {
-        transform: translateX(-5px);
-      }
-
-      75% {
-        transform: translateX(5px);
-      }
-    }
-
-    @keyframes alertBlink {
-
-      0%,
-      49% {
-        opacity: 1;
-      }
-
-      50%,
-      100% {
-        opacity: 0.15;
-      }
-    }
-
-    @keyframes sleepBreathe {
-
-      0%,
-      100% {
-        transform: translateY(8px);
-      }
-
-      50% {
-        transform: translateY(12px);
-      }
-    }
-
-    @keyframes crownPulse {
-
-      0%,
-      100% {
-        transform: scale(1);
-      }
-
-      50% {
-        transform: scale(1.1);
-      }
-    }
-
-    @keyframes crownSpin {
-      from {
-        transform: rotate(0deg);
-      }
-
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    @keyframes zFloat {
-      0% {
-        transform: translate(0, 10px);
-        opacity: 0;
-      }
-
-      25%,
-      75% {
-        opacity: 1;
-      }
-
-      100% {
-        transform: translate(10px, -22px);
-        opacity: 0;
-      }
-    }
-
-    @keyframes barBounce {
-      from {
-        transform: scaleY(0.35);
-      }
-
-      to {
-        transform: scaleY(1.15);
-      }
-    }
-
-    .update-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(139, 92, 246, 0.22));
-      border: 1px solid rgba(147, 197, 253, 0.42);
-      font-size: 12px;
-      color: #EFF6FF;
-    }
-
-    .update-banner.visible {
-      display: flex;
-    }
-
-    .update-banner-text {
-      flex: 1;
-      line-height: 1.3;
-    }
-
-    .update-banner-btn {
-      border: none;
-      border-radius: 10px;
-      background: #3B82F6;
-      color: #fff;
-      font-weight: 700;
-      font-size: 12px;
-      padding: 7px 12px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    @keyframes burstPop {
-      0% {
-        transform: scale(0.75);
-        opacity: 0;
-      }
-
-      40% {
-        opacity: 1;
-      }
-
-      100% {
-        transform: scale(1.2);
-        opacity: 0;
-      }
-    }
+    .eye-happy, .eye-error, .eye-sleep, #zzz-group, #burst-group, #work-bars, #error-triangle, #think-hammer, #plan-group, #swarm-group, #search-group, #approval-badge { opacity: 0; transition: opacity 0.2s; }
+    #think-hammer { transform-origin: 100px 128px; }
+
+    body[data-state="thinking"] #mascot-body { animation: floatThink 1.3s ease-in-out infinite; }
+    body[data-state="thinking"] #gemini-crown, body[data-state="thinking"] #claude-crown, body[data-state="thinking"] #chatgpt-crown { animation: crownSpin 2.2s linear infinite; }
+    body[data-state="thinking"] #think-hammer { opacity: 1; animation: hammerSwing 1.3s ease-in-out infinite; }
+    body[data-state="working"] #work-bars { opacity: 1; }
+    body[data-state="planning"] #plan-group { opacity: 1; }
+    body[data-state="swarm"] #swarm-group { opacity: 1; }
+    body[data-state="searching"] #search-group { opacity: 1; }
+    body[data-state="approval"] #gemini-crown, body[data-state="approval"] #claude-crown, body[data-state="approval"] #chatgpt-crown { opacity: 0; }
+    body[data-state="approval"] #approval-badge { opacity: 1; animation: alertBlink 0.9s ease-in-out infinite; }
+    body[data-state="happy"] #mascot-body { animation: happyBounce 0.75s ease-in-out infinite; }
+    body[data-state="happy"] .eye-normal { opacity: 0; }
+    body[data-state="happy"] .eye-happy, body[data-state="happy"] #burst-group { opacity: 1; }
+    body[data-state="error"] #mascot-body { animation: errorShake 0.45s ease-in-out infinite; }
+    body[data-state="error"] .eye-normal, body[data-state="error"] #gemini-crown, body[data-state="error"] #claude-crown, body[data-state="error"] #chatgpt-crown { opacity: 0; }
+    body[data-state="error"] .eye-error, body[data-state="error"] #error-triangle { opacity: 1; }
+    body[data-state="error"] #error-triangle { animation: alertBlink 0.7s ease-in-out infinite; }
+    body[data-state="sleeping"] .eye-normal { opacity: 0; }
+    body[data-state="sleeping"] .eye-sleep, body[data-state="sleeping"] #zzz-group { opacity: 1; }
+
+    @keyframes floatIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes shadowIdle { 0%, 100% { transform: scale(1); opacity: 0.55; } 50% { transform: scale(0.86); opacity: 0.35; } }
+    @keyframes crownPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+    @keyframes crownSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes floatThink { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+    @keyframes hammerSwing { 0%, 100% { transform: rotate(-38deg); } 50% { transform: rotate(38deg); } }
+    @keyframes happyBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-13px); } }
+    @keyframes errorShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    @keyframes alertBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
   </style>
 </head>
 
 <body data-state="idle" data-skin="antigravity">
   <div class="app">
-    <header>
-      <div class="brand">GemiGravity Pet</div>
-      <div class="header-right">
-        <div id="conn-badge" class="conn-badge">
-          <span id="conn-dot" class="conn-dot"></span>
+    <!-- M3 Top App Bar -->
+    <header class="top-bar">
+      <div class="brand">GemiGravity</div>
+      <div class="top-actions">
+        <button id="conn-pill" class="conn-pill" type="button">
+          <span class="conn-dot"></span>
           <span id="conn-text">Connect PC</span>
-        </div>
+        </button>
+        <button id="settings-btn" class="icon-btn" type="button" title="Wi-Fi & PIN">⚙</button>
       </div>
     </header>
 
+    <!-- M3 Update Banner -->
     <div id="update-banner" class="update-banner">
-      <div id="update-banner-text" class="update-banner-text">Update available</div>
-      <button id="update-banner-btn" class="update-banner-btn" type="button">Update</button>
+      <span id="update-banner-text">Update available</span>
+      <button id="update-banner-btn" class="update-btn" type="button">Update</button>
     </div>
 
-    <section id="connect-panel">
-      <div class="cfg-hint">On your Mac, right-click the pet → <b>Connect Phone (QR Code)</b>, then enter the 6-digit
-        PIN below (or paste the full QR link):</div>
-      <div id="mdns-pill"></div>
-      <input id="cfg-link" class="cfg-input" placeholder="PC URL (auto-filled on Wi-Fi) or full QR link"
-        autocomplete="off">
-      <input id="cfg-token" class="cfg-input" inputmode="numeric" maxlength="6"
-        placeholder="6-digit PIN (from Mac QR window)" autocomplete="off">
-      <div id="cfg-error" style="display:none;font-size:11.5px;color:#ff6961;"></div>
-      <div class="cfg-row">
-        <button id="cfg-save" class="cfg-btn">Save & Connect</button>
-        <button id="cfg-close" class="cfg-btn sec">Close</button>
+    <!-- M3 Hero Stage Card -->
+    <section class="hero-card">
+      <div class="segmented">
+        <button class="seg-btn active" data-skin="antigravity" type="button">✓ Antigravity</button>
+        <button class="seg-btn" data-skin="claude" type="button">Claude</button>
+        <button class="seg-btn" data-skin="chatgpt" type="button">ChatGPT</button>
       </div>
-    </section>
 
-    <section class="pet-card">
-      <svg id="pet" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <svg id="pet-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="geminiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#4FACFE" />
-            <stop offset="50%" stop-color="#6B7BFF" />
-            <stop offset="100%" stop-color="#FF7EB3" />
+            <stop offset="0%" stop-color="#4FACFE" /><stop offset="50%" stop-color="#6B7BFF" /><stop offset="100%" stop-color="#FF7EB3" />
           </linearGradient>
           <linearGradient id="agBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stop-color="#4285F4" />
-            <stop offset="50%" stop-color="#6E66FF" />
-            <stop offset="100%" stop-color="#22D3EE" />
+            <stop offset="0%" stop-color="#4285F4" /><stop offset="50%" stop-color="#6E66FF" /><stop offset="100%" stop-color="#22D3EE" />
           </linearGradient>
           <linearGradient id="orbitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.2" />
-            <stop offset="50%" stop-color="#C084FC" stop-opacity="0.95" />
-            <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.2" />
+            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.2" /><stop offset="50%" stop-color="#C084FC" stop-opacity="0.95" /><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.2" />
           </linearGradient>
           <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF" />
-            <stop offset="60%" stop-color="#93E5FF" />
-            <stop offset="100%" stop-color="#38BDF8" />
+            <stop offset="0%" stop-color="#FFF" /><stop offset="60%" stop-color="#93E5FF" /><stop offset="100%" stop-color="#38BDF8" />
           </radialGradient>
           <radialGradient id="shadowGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.5" />
-            <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.5" /><stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
           </radialGradient>
           <linearGradient id="claudeBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stop-color="#F29B76" />
-            <stop offset="50%" stop-color="#D97757" />
-            <stop offset="100%" stop-color="#9E4229" />
+            <stop offset="0%" stop-color="#F29B76" /><stop offset="50%" stop-color="#D97757" /><stop offset="100%" stop-color="#9E4229" />
           </linearGradient>
           <linearGradient id="claudeLegGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#C86344" />
-            <stop offset="100%" stop-color="#8F3A22" />
+            <stop offset="0%" stop-color="#C86344" /><stop offset="100%" stop-color="#8F3A22" />
           </linearGradient>
           <linearGradient id="claudeCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#FDE68A" />
-            <stop offset="100%" stop-color="#D97757" />
+            <stop offset="0%" stop-color="#FEF3C7" /><stop offset="100%" stop-color="#D97757" />
           </linearGradient>
           <radialGradient id="claudeEyeGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF" />
-            <stop offset="60%" stop-color="#FDE68A" />
-            <stop offset="100%" stop-color="#F59E0B" />
+            <stop offset="0%" stop-color="#FFF" /><stop offset="60%" stop-color="#FDE68A" /><stop offset="100%" stop-color="#F59E0B" />
           </radialGradient>
           <radialGradient id="claudeShadowGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#D97757" stop-opacity="0.5" />
-            <stop offset="100%" stop-color="#B45309" stop-opacity="0" />
+            <stop offset="0%" stop-color="#D97757" stop-opacity="0.5" /><stop offset="100%" stop-color="#B45309" stop-opacity="0" />
           </radialGradient>
           <linearGradient id="chatgptBodyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stop-color="#34D399" />
-            <stop offset="50%" stop-color="#10A37F" />
-            <stop offset="100%" stop-color="#065F46" />
+            <stop offset="0%" stop-color="#34D399" /><stop offset="50%" stop-color="#10A37F" /><stop offset="100%" stop-color="#065F46" />
           </linearGradient>
           <linearGradient id="chatgptCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#D1FAE5" />
-            <stop offset="100%" stop-color="#10A37F" />
+            <stop offset="0%" stop-color="#D1FAE5" /><stop offset="100%" stop-color="#10A37F" />
           </linearGradient>
           <radialGradient id="chatgptEyeGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF" />
-            <stop offset="60%" stop-color="#A7F3D0" />
-            <stop offset="100%" stop-color="#10B981" />
+            <stop offset="0%" stop-color="#FFF" /><stop offset="60%" stop-color="#A7F3D0" /><stop offset="100%" stop-color="#10B981" />
           </radialGradient>
           <radialGradient id="chatgptShadowGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#10A37F" stop-opacity="0.5" />
-            <stop offset="100%" stop-color="#047857" stop-opacity="0" />
+            <stop offset="0%" stop-color="#10A37F" stop-opacity="0.5" /><stop offset="100%" stop-color="#047857" stop-opacity="0" />
           </radialGradient>
         </defs>
 
         <ellipse id="ground-shadow" cx="100" cy="176" rx="46" ry="10" fill="url(#shadowGrad)" />
-
         <g id="mascot-body">
-          <path d="M 26,112 A 74,24 0 0,1 174,112" fill="none" stroke="url(#orbitGrad)" stroke-width="3.2"
-            opacity="0.5" />
+          <path d="M 26,112 A 74,24 0 0,1 174,112" fill="none" stroke="url(#orbitGrad)" stroke-width="3.2" opacity="0.45" />
           <circle id="p1-back" cx="100" cy="88" r="4.2" fill="#BAE6FD" opacity="0" />
           <circle id="p2-back" cx="100" cy="88" r="3.2" fill="#DDD6FE" opacity="0" />
 
-          <g id="burst-group" style="transform-origin:100px 95px;">
+          <g id="burst-group">
             <path d="M 34,76 Q 34,82 40,82 Q 34,82 34,88 Q 34,82 28,82 Q 34,82 34,76 Z" fill="#34D399" />
             <path d="M 166,74 Q 166,81 173,81 Q 166,81 166,88 Q 166,81 159,81 Q 166,81 166,74 Z" fill="#FBBF24" />
-            <circle cx="52" cy="36" r="3.5" fill="#F472B6" />
-            <circle cx="148" cy="34" r="3.5" fill="#60A5FA" />
+            <circle cx="52" cy="36" r="3.5" fill="#F472B6" /><circle cx="148" cy="34" r="3.5" fill="#60A5FA" />
           </g>
 
           <g id="ag-shell">
-            <path
-              d="M 100,56 C 124,56 146,84 150,120 C 152,138 142,150 128,150 C 118,150 112,141 100,141 C 88,141 82,150 72,150 C 58,150 48,138 50,120 C 54,84 76,56 100,56 Z"
-              fill="url(#agBodyGrad)" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+            <path d="M 100,56 C 124,56 146,84 150,120 C 152,138 142,150 128,150 C 118,150 112,141 100,141 C 88,141 82,150 72,150 C 58,150 48,138 50,120 C 54,84 76,56 100,56 Z" fill="url(#agBodyGrad)" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
             <ellipse cx="100" cy="145" rx="16" ry="4" fill="#38BDF8" opacity="0.65" />
           </g>
           <g id="claude-shell">
@@ -1106,46 +805,35 @@
             <rect x="142" y="96" width="16" height="24" rx="7.5" fill="url(#claudeBodyGrad)" stroke="rgba(255,237,213,0.5)" stroke-width="1.8" />
             <rect x="52" y="70" width="96" height="74" rx="20" fill="url(#claudeBodyGrad)" stroke="rgba(255,237,213,0.55)" stroke-width="2.2" />
             <path d="M 68,78 C 84,72 116,72 132,78 C 116,76 84,76 68,78 Z" fill="#FFF7ED" opacity="0.42" />
-            <ellipse cx="100" cy="144" rx="18" ry="3.6" fill="#FDBA74" opacity="0.55" />
           </g>
           <g id="chatgpt-shell">
-            <path
-              d="M 100,57 C 122,57 146,72 150,104 C 153,128 142,148 124,149 L 111,143 L 89,143 L 76,149 C 58,148 47,128 50,104 C 54,72 78,57 100,57 Z"
-              fill="url(#chatgptBodyGrad)" stroke="rgba(209,250,229,0.55)" stroke-width="2" />
+            <path d="M 100,57 C 122,57 146,72 150,104 C 153,128 142,148 124,149 L 111,143 L 89,143 L 76,149 C 58,148 47,128 50,104 C 54,72 78,57 100,57 Z" fill="url(#chatgptBodyGrad)" stroke="rgba(209,250,229,0.55)" stroke-width="2" />
             <ellipse cx="100" cy="146" rx="16" ry="4" fill="#34D399" opacity="0.65" />
           </g>
-          <rect id="pet-visor" x="65" y="92" width="70" height="36" rx="18" fill="#0B1224" stroke="rgba(147,197,253,0.35)"
-            stroke-width="1.5" />
 
+          <rect id="pet-visor" x="65" y="92" width="70" height="36" rx="18" fill="#0B1224" stroke="rgba(147,197,253,0.35)" stroke-width="1.5" />
           <g class="eye-normal">
-            <rect x="78" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)" />
-            <circle cx="82" cy="106" r="2.2" fill="#FFF" />
-            <rect x="110" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)" />
-            <circle cx="114" cy="106" r="2.2" fill="#FFF" />
+            <rect x="78" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)" /><circle cx="82" cy="106" r="2.2" fill="#FFF" />
+            <rect x="110" y="102" width="12" height="16" rx="6" fill="url(#eyeGlow)" /><circle cx="114" cy="106" r="2.2" fill="#FFF" />
           </g>
           <g class="eye-happy" stroke="#6EE7B7" stroke-width="3.6" stroke-linecap="round" fill="none">
-            <path d="M 77,113 Q 84,102 91,113" />
-            <path d="M 109,113 Q 116,102 123,113" />
+            <path d="M 77,113 Q 84,102 91,113" /><path d="M 109,113 Q 116,102 123,113" />
           </g>
           <g class="eye-error" stroke="#FCA5A5" stroke-width="3.4" stroke-linecap="round">
-            <line x1="79" y1="104" x2="89" y2="116" />
-            <line x1="89" y1="104" x2="79" y2="116" />
-            <line x1="111" y1="104" x2="121" y2="116" />
-            <line x1="121" y1="104" x2="111" y2="116" />
+            <line x1="79" y1="104" x2="89" y2="116" /><line x1="89" y1="104" x2="79" y2="116" />
+            <line x1="111" y1="104" x2="121" y2="116" /><line x1="121" y1="104" x2="111" y2="116" />
           </g>
           <g class="eye-sleep" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" fill="none">
-            <path d="M 78,111 Q 84,115 90,111" />
-            <path d="M 110,111 Q 116,115 122,111" />
+            <path d="M 78,111 Q 84,115 90,111" /><path d="M 110,111 Q 116,115 122,111" />
           </g>
           <g id="work-bars" fill="#38BDF8">
-            <rect class="wbar1" x="93" y="117" width="3.2" height="8" rx="1.6" />
-            <rect class="wbar2" x="98.4" y="114" width="3.2" height="11" rx="1.6" fill="#A78BFA" />
-            <rect class="wbar3" x="103.8" y="117" width="3.2" height="8" rx="1.6" />
+            <rect x="93" y="117" width="3.2" height="8" rx="1.6" />
+            <rect x="98.4" y="114" width="3.2" height="11" rx="1.6" fill="#A78BFA" />
+            <rect x="103.8" y="117" width="3.2" height="8" rx="1.6" />
           </g>
 
           <g id="gemini-crown">
-            <path d="M 100,20 Q 100,44 124,44 Q 100,44 100,68 Q 100,44 76,44 Q 100,44 100,20 Z" fill="url(#geminiGrad)"
-              stroke="#FFF" stroke-opacity="0.55" stroke-width="1" />
+            <path d="M 100,20 Q 100,44 124,44 Q 100,44 100,68 Q 100,44 76,44 Q 100,44 100,20 Z" fill="url(#geminiGrad)" stroke="#FFF" stroke-opacity="0.55" stroke-width="1" />
           </g>
           <g id="claude-crown">
             <g transform="translate(100 44)">
@@ -1159,7 +847,7 @@
             </g>
           </g>
           <g id="chatgpt-crown">
-            <g transform="translate(100 44)" fill="none" stroke="url(#chatgptCrownGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <g transform="translate(100 44)" fill="none" stroke="url(#chatgptCrownGrad)" stroke-width="3" stroke-linecap="round">
               <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" />
               <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(60)" />
               <path d="M -5,-16 C 3,-20 12,-14 11,-5 C 10,1 5,4 0,4" transform="rotate(120)" />
@@ -1169,17 +857,14 @@
               <polygon points="0,-5 4.3,-2.5 4.3,2.5 0,5 -4.3,2.5 -4.3,-2.5" fill="#ECFDF5" stroke="none" />
             </g>
           </g>
+
           <g id="error-triangle">
-            <path d="M 100,15 L 122,52 Q 124,56 119,56 L 81,56 Q 76,56 78,52 Z" fill="#EF4444" stroke="#FFF"
-              stroke-width="2" />
-            <rect x="97.8" y="29" width="4.4" height="14" rx="2.2" fill="#FFF" />
-            <circle cx="100" cy="48.5" r="2.6" fill="#FFF" />
+            <path d="M 100,15 L 122,54 L 78,54 Z" fill="#EF4444" stroke="#FFF" stroke-width="2" />
+            <rect x="97.8" y="29" width="4.4" height="14" rx="2.2" fill="#FFF" /><circle cx="100" cy="48" r="2.6" fill="#FFF" />
           </g>
           <g id="approval-badge">
-            <path d="M 100,15 L 118,22 L 118,36 C 118,47 109,54 100,58 C 91,54 82,47 82,36 L 82,22 Z" fill="#F59E0B"
-              stroke="#FEF3C7" stroke-width="2" />
-            <rect x="97.8" y="27" width="4.4" height="13" rx="2.2" fill="#1C1917" />
-            <circle cx="100" cy="45.5" r="2.5" fill="#1C1917" />
+            <path d="M 100,15 L 118,22 L 118,36 C 118,47 109,54 100,58 C 91,54 82,47 82,36 L 82,22 Z" fill="#F59E0B" stroke="#FEF3C7" stroke-width="2" />
+            <rect x="97.8" y="27" width="4.4" height="13" rx="2.2" fill="#1C1917" /><circle cx="100" cy="45.5" r="2.5" fill="#1C1917" />
           </g>
 
           <path d="M 174,112 A 74,24 0 0,1 26,112" fill="none" stroke="url(#orbitGrad)" stroke-width="3.2" />
@@ -1187,206 +872,193 @@
           <circle id="p2-front" cx="100" cy="136" r="3.4" fill="#E9D5FF" opacity="0" />
 
           <g id="think-hammer">
-            <rect x="97.2" y="76" width="5.6" height="46" rx="2.8" fill="#D97706" stroke="#92400E" stroke-width="1.2" />
+            <rect x="97.2" y="76" width="5.6" height="46" rx="2.8" fill="#D97706" />
             <rect x="82" y="64" width="36" height="16" rx="5" fill="#D1D5DB" stroke="#4B5563" stroke-width="1.4" />
-            <circle cx="100" cy="118" r="7" fill="#60A5FA" stroke="#E0F2FE" stroke-width="1.5" />
+            <circle cx="100" cy="118" r="7" fill="#60A5FA" />
           </g>
-          <g id="zzz-group" fill="#FFF" stroke="#1E293B" stroke-width="2.5" paint-order="stroke" font-weight="800"><text
-              class="z1" x="116" y="48" font-size="14">z</text><text class="z2" x="128" y="34"
-              font-size="18">Z</text><text class="z3" x="142" y="22" font-size="22">Z</text></g>
-
           <g id="plan-group">
-            <rect x="122" y="88" width="52" height="62" rx="8" fill="#1E3A5F" stroke="#93C5FD" stroke-width="2" />
-            <rect x="139" y="83" width="18" height="9" rx="3.5" fill="#CBD5E1" />
-            <circle cx="133" cy="107" r="2.6" fill="#34D399" />
-            <rect x="139" y="105" width="24" height="4" rx="2" fill="#E0F2FE" />
-            <circle cx="133" cy="121" r="2.6" fill="#34D399" />
-            <rect x="139" y="119" width="20" height="4" rx="2" fill="#BAE6FD" />
-            <circle cx="133" cy="135" r="2.6" fill="#FBBF24" />
-            <rect x="139" y="133" width="22" height="4" rx="2" fill="#93C5FD" />
-            <g id="plan-pencil">
-              <g transform="translate(142,108) rotate(-32)">
-                <rect x="0" y="0" width="6" height="22" rx="1.5" fill="#FBBF24" />
-                <polygon points="0,22 6,22 3,29" fill="#FDE68A" />
-                <rect x="0" y="-4" width="6" height="4.5" rx="1.5" fill="#F472B6" />
-              </g>
-            </g>
+            <rect x="136" y="54" width="42" height="52" rx="6" fill="#1D4ED8" stroke="#93C5FD" stroke-width="1.6" />
+            <line x1="144" y1="68" x2="170" y2="68" stroke="#DBEAFE" stroke-width="2" />
+            <line x1="144" y1="78" x2="170" y2="78" stroke="#DBEAFE" stroke-width="2" />
+            <line x1="144" y1="88" x2="160" y2="88" stroke="#DBEAFE" stroke-width="2" />
           </g>
-
           <g id="swarm-group">
-            <g id="conductor-baton" style="transform-origin:148px 116px;">
-              <line x1="148" y1="116" x2="178" y2="82" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round" />
-              <circle cx="180" cy="80" r="3.6" fill="#FACC15" />
-              <circle id="baton-paw" cx="148" cy="116" r="5.5" fill="#60A5FA" />
-            </g>
-            <g id="subagent-1">
-              <g class="mini-claude-parts">
-                <rect x="23" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="28.5" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="34.3" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="39.8" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="17" y="140" width="5" height="8" rx="2.4" fill="url(#claudeBodyGrad)" />
-                <rect x="44" y="140" width="5" height="8" rx="2.4" fill="url(#claudeBodyGrad)" />
-              </g>
+            <line x1="148" y1="116" x2="178" y2="82" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round" />
+            <circle cx="180" cy="80" r="3.6" fill="#FACC15" />
+            <circle id="baton-paw" cx="148" cy="116" r="5.5" fill="#60A5FA" />
+            <g>
+              <g class="mini-claude-parts"><rect x="23" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="28.5" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="34.3" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="39.8" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" /></g>
               <rect class="mini-sub-body" x="20" y="132" width="26" height="24" rx="9" fill="url(#agBodyGrad)" />
               <rect class="mini-sub-visor" x="24" y="139" width="18" height="10" rx="5" fill="#0F172A" />
-              <circle class="mini-sub-eye" cx="29" cy="144" r="2" fill="#38BDF8" />
-              <circle class="mini-sub-eye" cx="37" cy="144" r="2" fill="#38BDF8" />
-              <path d="M 21,134 C 21,121 45,121 45,134 Z" fill="#FACC15" />
-              <rect x="17" y="132" width="32" height="4" rx="2" fill="#EAB308" />
+              <circle class="mini-sub-eye" cx="29" cy="144" r="2" fill="#38BDF8" /><circle class="mini-sub-eye" cx="37" cy="144" r="2" fill="#38BDF8" />
+              <path d="M 21,134 C 21,121 45,121 45,134 Z" fill="#FACC15" /><rect x="17" y="132" width="32" height="4" rx="2" fill="#EAB308" />
             </g>
-            <g id="subagent-2">
-              <g class="mini-claude-parts">
-                <rect x="159" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="164.5" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="170.3" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="175.8" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" />
-                <rect x="153" y="140" width="5" height="8" rx="2.4" fill="url(#claudeBodyGrad)" />
-                <rect x="180" y="140" width="5" height="8" rx="2.4" fill="url(#claudeBodyGrad)" />
-              </g>
+            <g>
+              <g class="mini-claude-parts"><rect x="159" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="164.5" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="170.3" y="153.5" width="3.2" height="5" rx="1.6" fill="url(#claudeLegGrad)" /><rect x="175.8" y="153" width="3.2" height="5.5" rx="1.6" fill="url(#claudeLegGrad)" /></g>
               <rect class="mini-sub-body" x="156" y="132" width="26" height="24" rx="9" fill="url(#agBodyGrad)" />
               <rect class="mini-sub-visor" x="160" y="139" width="18" height="10" rx="5" fill="#0F172A" />
-              <circle class="mini-sub-eye" cx="165" cy="144" r="2" fill="#38BDF8" />
-              <circle class="mini-sub-eye" cx="173" cy="144" r="2" fill="#38BDF8" />
-              <path d="M 157,134 C 157,121 181,121 181,134 Z" fill="#FACC15" />
-              <rect x="153" y="132" width="32" height="4" rx="2" fill="#EAB308" />
-            </g>
-            <g id="subagent-3">
-              <g class="mini-claude-parts">
-                <rect x="28.5" y="93.5" width="2.8" height="4.8" rx="1.4" fill="url(#claudeLegGrad)" />
-                <rect x="33.2" y="94" width="2.8" height="4.4" rx="1.4" fill="url(#claudeLegGrad)" />
-                <rect x="38" y="94" width="2.8" height="4.4" rx="1.4" fill="url(#claudeLegGrad)" />
-                <rect x="42.7" y="93.5" width="2.8" height="4.8" rx="1.4" fill="url(#claudeLegGrad)" />
-                <rect x="23.5" y="83" width="4.2" height="6.8" rx="2" fill="url(#claudeBodyGrad)" />
-                <rect x="46.3" y="83" width="4.2" height="6.8" rx="2" fill="url(#claudeBodyGrad)" />
-              </g>
-              <rect class="mini-sub-body" x="26" y="76" width="22" height="20" rx="7.5" fill="url(#agBodyGrad)" />
-              <rect class="mini-sub-visor" x="29.5" y="82" width="15" height="8" rx="4" fill="#0F172A" />
-              <circle class="mini-sub-eye" cx="33.5" cy="86" r="1.7" fill="#38BDF8" />
-              <circle class="mini-sub-eye" cx="40.5" cy="86" r="1.7" fill="#38BDF8" />
-              <path d="M 27,78 C 27,67 47,67 47,78 Z" fill="#FACC15" />
-              <rect x="23.5" y="76.5" width="27" height="3.5" rx="1.75" fill="#EAB308" />
+              <circle class="mini-sub-eye" cx="165" cy="144" r="2" fill="#38BDF8" /><circle class="mini-sub-eye" cx="173" cy="144" r="2" fill="#38BDF8" />
+              <path d="M 157,134 C 157,121 181,121 181,134 Z" fill="#FACC15" /><rect x="153" y="132" width="32" height="4" rx="2" fill="#EAB308" />
             </g>
           </g>
-
           <g id="search-group">
-            <circle class="radar-ring" cx="42" cy="68" r="14" fill="none" stroke="#38BDF8" stroke-width="1.8"
-              style="transform-origin:42px 68px;" />
             <circle cx="42" cy="68" r="13" fill="#0F172A" stroke="#38BDF8" stroke-width="1.8" />
-            <ellipse cx="42" cy="68" rx="6.5" ry="13" fill="none" stroke="#38BDF8" stroke-width="1.2" />
-            <line x1="29" y1="68" x2="55" y2="68" stroke="#38BDF8" stroke-width="1.2" />
-            <g id="search-loupe" style="transform-origin:126px 118px;">
-              <line x1="138" y1="130" x2="156" y2="148" stroke="#CBD5E1" stroke-width="6.5" stroke-linecap="round" />
-              <circle cx="124" cy="116" r="19" fill="rgba(56,189,248,0.22)" stroke="#E2E8F0" stroke-width="4" />
-            </g>
+            <line x1="138" y1="130" x2="156" y2="148" stroke="#CBD5E1" stroke-width="6" stroke-linecap="round" />
+            <circle cx="124" cy="116" r="18" fill="rgba(56,189,248,0.2)" stroke="#E2E8F0" stroke-width="3.5" />
+          </g>
+          <g id="zzz-group" fill="#E2E8F0" font-weight="800">
+            <text x="122" y="54" font-size="11">z</text><text x="134" y="38" font-size="14">Z</text><text x="148" y="22" font-size="17">Z</text>
           </g>
         </g>
       </svg>
 
-      <div class="status-pill">
+      <div class="status-chip">
         <span id="status-dot" class="status-dot"></span>
         <span id="status-text">Ready</span>
       </div>
+
+      <div id="preview-strip" class="chip-strip"></div>
     </section>
 
-    <!-- Quick animation preview strip -->
-    <div id="preview-strip" class="preview-strip"></div>
+    <!-- Reply Card -->
+    <div id="reply-card" class="reply-card"></div>
 
-    <section id="approval-box">
-      <div id="ap-title" class="ap-title">Approval needed</div>
-      <div id="ap-tool" class="ap-tool"></div>
-      <div id="ap-detail" class="ap-detail"></div>
-      <div class="ap-actions">
-        <button id="ap-deny" class="ap-btn ap-deny">Deny</button>
-        <button id="ap-allow" class="ap-btn ap-allow">Allow</button>
+    <!-- Today's Topics -->
+    <div class="section-head">
+      <span class="section-title">Today's Topics</span>
+      <button id="new-topic-btn" class="new-topic-chip" type="button">+ New topic</button>
+    </div>
+    <section id="topics-card" class="topics-card"></section>
+  </div>
+
+  <!-- M3 Docked Bottom Command Bar -->
+  <div class="bottom-dock">
+    <div class="cmd-pill">
+      <input id="cmd-input" class="cmd-input" type="text" placeholder="Ask Antigravity..." autocomplete="off" />
+      <button id="mic-btn" class="mic-fab" type="button" title="Voice">🎙</button>
+      <button id="send-btn" class="send-fab" type="button" title="Send">↑</button>
+    </div>
+  </div>
+
+  <!-- M3 Approval Modal Bottom Sheet -->
+  <div id="approval-sheet" class="sheet-backdrop">
+    <div class="m3-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-icon">🛡</div>
+        <div>
+          <div id="ap-title" class="sheet-title">Approval Needed</div>
+          <div id="ap-tool" class="sheet-sub">run_command</div>
+        </div>
       </div>
-    </section>
+      <div id="ap-detail" class="code-box"></div>
+      <div class="sheet-actions">
+        <button id="ap-deny" class="m3-btn-outlined" type="button">Deny</button>
+        <button id="ap-allow" class="m3-btn-filled" type="button">Allow</button>
+      </div>
+    </div>
+  </div>
 
-    <section id="reply-box">
-      <div id="reply-text"></div>
-    </section>
-
-    <section>
-      <div class="section-label">Send command to:</div>
-      <div id="topics-list" class="topics"></div>
-    </section>
-
-    <div class="spacer"></div>
-
-    <div class="cmd-bar">
-      <input id="cmd-input" type="text" placeholder="Type or speak a command..." autocomplete="off">
-      <button id="mic-btn" class="icon-btn" title="Microphone">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-          <line x1="12" y1="19" x2="12" y2="22" />
-        </svg>
-      </button>
-      <button id="send-btn" class="icon-btn" title="Send">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 19V5" />
-          <path d="m5 12 7-7 7 7" />
-        </svg>
-      </button>
+  <!-- M3 Wi-Fi Connect Bottom Sheet -->
+  <div id="connect-sheet" class="sheet-backdrop">
+    <div class="m3-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-icon" style="background:var(--m3-primary-container);color:var(--m3-primary);">📶</div>
+        <div>
+          <div class="sheet-title">Connect to Mac</div>
+          <div class="sheet-sub">Auto-discovers on the same Wi-Fi network</div>
+        </div>
+      </div>
+      <div id="mdns-pill" class="mdns-pill"></div>
+      <input id="cfg-link" class="m3-input" type="text" placeholder="http://192.168.x.x:23335" />
+      <input id="cfg-token" class="m3-input" type="text" maxlength="6" placeholder="6-digit PIN from Mac" />
+      <div id="cfg-error" class="cfg-error"></div>
+      <div class="sheet-actions">
+        <button id="scan-btn" class="m3-btn-tonal" type="button">Scan Wi-Fi</button>
+        <button id="save-conn-btn" class="m3-btn-filled" type="button">Connect</button>
+      </div>
     </div>
   </div>
 
   <script>
     const body = document.body;
-    const connDot = document.getElementById('conn-dot');
+    const connPill = document.getElementById('conn-pill');
     const connText = document.getElementById('conn-text');
-    const connectPanel = document.getElementById('connect-panel');
+    const settingsBtn = document.getElementById('settings-btn');
+    const connectSheet = document.getElementById('connect-sheet');
+    const approvalSheet = document.getElementById('approval-sheet');
     const cfgLink = document.getElementById('cfg-link');
     const cfgToken = document.getElementById('cfg-token');
     const cfgError = document.getElementById('cfg-error');
     const mdnsPill = document.getElementById('mdns-pill');
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
-    const approvalBox = document.getElementById('approval-box');
+    const previewStrip = document.getElementById('preview-strip');
+    const topicsCard = document.getElementById('topics-card');
+    const newTopicBtn = document.getElementById('new-topic-btn');
+    const replyCard = document.getElementById('reply-card');
+    const cmdInput = document.getElementById('cmd-input');
     const apTitle = document.getElementById('ap-title');
     const apTool = document.getElementById('ap-tool');
     const apDetail = document.getElementById('ap-detail');
-    const replyBox = document.getElementById('reply-box');
-    const replyText = document.getElementById('reply-text');
-    const topicsList = document.getElementById('topics-list');
-    const cmdInput = document.getElementById('cmd-input');
-    const previewStrip = document.getElementById('preview-strip');
-
-    const p1Back = document.getElementById('p1-back');
-    const p1Front = document.getElementById('p1-front');
-    const p2Back = document.getElementById('p2-back');
-    const p2Front = document.getElementById('p2-front');
-
-    let baseUrl = '';
-    let token = '';
-    let currentState = 'idle';
-    let selectedTopic = null;
-    let activeApprovalId = '';
-    let lastTopicsKey = '';
-    let manualPreviewUntil = 0;
+    const updateBanner = document.getElementById('update-banner');
+    const updateBannerText = document.getElementById('update-banner-text');
+    const updateBannerBtn = document.getElementById('update-banner-btn');
 
     const STATE_COLORS = {
-      idle: '#8e8e93', thinking: '#ffd60a', working: '#0a84ff',
-      planning: '#64d2ff', swarm: '#ffd60a', searching: '#30d158',
-      approval: '#ffd60a', happy: '#30d158', error: '#ff453a', sleeping: '#93c5fd'
+      idle: '#38BDF8', thinking: '#FBBF24', working: '#818CF8', planning: '#60A5FA',
+      swarm: '#FACC15', searching: '#34D399', approval: '#F59E0B', happy: '#34D399', error: '#EF4444', sleeping: '#94A3B8'
     };
+    const SKIN_BG = { antigravity: '#111318', claude: '#171210', chatgpt: '#0E1513' };
+    const SKIN_NAMES = { antigravity: 'Antigravity', claude: 'Claude', chatgpt: 'ChatGPT' };
 
-    // 3D depth-sorted orbital particles
-    let orbitAngle = 0, lastT = performance.now();
-    function updateOrbit(a, baseR, bEl, fEl) {
-      const cx = 100 + 74 * Math.cos(a), cy = 112 + 24 * Math.sin(a), d = Math.sin(a);
-      const r = (baseR * (0.76 + 0.28 * ((d + 1) / 2))).toFixed(2);
-      if (d < 0) { bEl.setAttribute('cx', cx.toFixed(1)); bEl.setAttribute('cy', cy.toFixed(1)); bEl.setAttribute('r', r); bEl.setAttribute('opacity', (0.55 + 0.35 * (d + 1)).toFixed(2)); fEl.setAttribute('opacity', '0'); }
-      else { fEl.setAttribute('cx', cx.toFixed(1)); fEl.setAttribute('cy', cy.toFixed(1)); fEl.setAttribute('r', r); fEl.setAttribute('opacity', '1'); bEl.setAttribute('opacity', '0'); }
+    let baseUrl = '', token = '', currentState = 'idle', activeSkin = 'antigravity';
+    let selectedTopic = null, lastTopicsKey = '', activeApprovalId = '', manualPreviewUntil = 0;
+    let androidUpdateInfo = null, macUpdateLabel = null;
+    const UPDATE_REPO = 'viniroque3/gemigravity-pet';
+
+    function applySkin(skin) {
+      const s = ['antigravity', 'claude', 'chatgpt'].includes(skin) ? skin : 'antigravity';
+      activeSkin = s;
+      body.setAttribute('data-skin', s);
+      document.querySelectorAll('.seg-btn').forEach(btn => {
+        const key = btn.dataset.skin;
+        const isAct = key === s;
+        btn.classList.toggle('active', isAct);
+        btn.textContent = (isAct ? '✓ ' : '') + SKIN_NAMES[key];
+      });
+      cmdInput.placeholder = `Ask ${SKIN_NAMES[s]}...`;
+      if (window.AndroidPet && window.AndroidPet.setThemeSurface) {
+        window.AndroidPet.setThemeSurface(SKIN_BG[s]);
+      }
+    }
+
+    document.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.onclick = () => {
+        manualPreviewUntil = Date.now() + 10000;
+        applySkin(btn.dataset.skin);
+      };
+    });
+
+    // 3D Orbital Particles (24fps lightweight)
+    const p1B = document.getElementById('p1-back'), p1F = document.getElementById('p1-front');
+    const p2B = document.getElementById('p2-back'), p2F = document.getElementById('p2-front');
+    let orbitA = 0, lastT = performance.now();
+    function updatePart(a, r0, b, f) {
+      const cx = (100 + 74 * Math.cos(a)).toFixed(1), cy = (112 + 24 * Math.sin(a)).toFixed(1), d = Math.sin(a);
+      const r = (r0 * (0.76 + 0.28 * ((d + 1) / 2))).toFixed(1);
+      if (d < 0) { b.setAttribute('cx', cx); b.setAttribute('cy', cy); b.setAttribute('r', r); b.setAttribute('opacity', '0.7'); f.setAttribute('opacity', '0'); }
+      else { f.setAttribute('cx', cx); f.setAttribute('cy', cy); f.setAttribute('r', r); f.setAttribute('opacity', '1'); b.setAttribute('opacity', '0'); }
     }
     function tickOrbit(now) {
-      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-      const sp = (currentState === 'working' || currentState === 'swarm') ? 4.4 : (currentState === 'sleeping' ? 0.5 : 1.6);
-      orbitAngle = (orbitAngle + dt * sp) % (Math.PI * 2);
-      updateOrbit(orbitAngle, 4.4, p1Back, p1Front);
-      updateOrbit(orbitAngle + Math.PI, 3.2, p2Back, p2Front);
+      if (now - lastT >= 40) {
+        const dt = Math.min(0.08, (now - lastT) / 1000); lastT = now;
+        const spd = currentState === 'sleeping' ? 0.35 : (currentState === 'working' || currentState === 'swarm' ? 4.4 : 1.6);
+        orbitA = (orbitA + dt * spd) % (Math.PI * 2);
+        updatePart(orbitA, 4.4, p1B, p1F);
+        updatePart(orbitA + Math.PI, 3.2, p2B, p2F);
+      }
       requestAnimationFrame(tickOrbit);
     }
     requestAnimationFrame(tickOrbit);
@@ -1394,124 +1066,107 @@
     function setVisualState(st, label) {
       currentState = st || 'idle';
       body.setAttribute('data-state', currentState);
-      statusDot.style.background = STATE_COLORS[currentState] || '#64d2ff';
+      statusDot.style.background = STATE_COLORS[currentState] || '#38BDF8';
       statusText.textContent = label || currentState;
+      document.querySelectorAll('.m3-chip').forEach(c => c.classList.toggle('active', c.dataset.st === currentState));
     }
 
-    // Skin switcher chips + preview chips for all 10 animations
-    [['antigravity', '✦ AGY'], ['claude', '✺ Claude'], ['chatgpt', '✿ GPT']].forEach(([sk, lbl]) => {
-      const b = document.createElement('button');
-      b.className = 'prev-chip';
-      b.textContent = lbl;
-      b.onclick = () => { manualPreviewUntil = Date.now() + 12000; body.setAttribute('data-skin', sk); };
-      previewStrip.appendChild(b);
-    });
     [['idle', 'Idle'], ['thinking', 'Thinking'], ['working', 'Working'], ['planning', 'Planning'], ['swarm', 'Swarm'], ['searching', 'Search'], ['approval', 'Approval'], ['happy', 'Happy'], ['error', 'Error'], ['sleeping', 'Sleep']].forEach(([st, lbl]) => {
       const b = document.createElement('button');
-      b.className = 'prev-chip';
+      b.className = 'm3-chip' + (st === 'idle' ? ' active' : '');
+      b.dataset.st = st;
       b.textContent = lbl;
       b.onclick = () => { manualPreviewUntil = Date.now() + 8000; setVisualState(st, lbl); };
       previewStrip.appendChild(b);
     });
 
-    function loadSavedConfig() {
-      try {
-        if (window.AndroidPet) {
-          const cfg = JSON.parse(window.AndroidPet.getConfig() || '{}');
-          baseUrl = cfg.baseUrl || '';
-          token = cfg.token || '';
-          if (baseUrl) cfgLink.value = baseUrl;
-          if (token) cfgToken.value = token;
-          if (!baseUrl || !token) connectPanel.classList.add('open');
-        }
-      } catch { }
+    function openConnectSheet(open) {
+      connectSheet.classList.toggle('open', open);
     }
+    connPill.onclick = () => openConnectSheet(true);
+    settingsBtn.onclick = () => openConnectSheet(true);
+    connectSheet.onclick = (e) => { if (e.target === connectSheet) openConnectSheet(false); };
+    document.getElementById('scan-btn').onclick = () => {
+      mdnsPill.style.display = 'block';
+      mdnsPill.textContent = 'Scanning Wi-Fi network for Mac...';
+      if (window.AndroidPet && window.AndroidPet.scanNetwork) window.AndroidPet.scanNetwork();
+    };
 
     function showCfgError(msg) {
-      if (!msg) { cfgError.style.display = 'none'; return; }
-      cfgError.textContent = msg;
-      cfgError.style.display = 'block';
+      cfgError.style.display = msg ? 'block' : 'none';
+      cfgError.textContent = msg || '';
     }
 
-    function parseAndSaveLink() {
+    function saveAndConnect() {
       showCfgError('');
-      const rawLink = cfgLink.value.trim();
-      const rawTok = cfgToken.value.trim();
+      let raw = cfgLink.value.trim(), tok = cfgToken.value.trim();
       try {
-        const u = new URL(rawLink);
+        const u = new URL(raw);
         baseUrl = `${u.protocol}//${u.host}`;
-        const qTok = u.searchParams.get('token');
-        token = (rawTok || qTok || token || '').trim().toUpperCase();
+        token = (tok || u.searchParams.get('token') || token || '').trim().toUpperCase();
       } catch {
-        baseUrl = rawLink.replace(/\/+$/, '');
+        baseUrl = raw.replace(/\/+$/, '');
         if (baseUrl && !baseUrl.startsWith('http')) baseUrl = 'http://' + baseUrl;
-        token = (rawTok || token || '').trim().toUpperCase();
+        token = (tok || token || '').trim().toUpperCase();
       }
-      if (!baseUrl) { showCfgError('Enter your Mac URL (e.g. http://192.168.x.x:23335).'); return; }
-      if (!token) { showCfgError('Enter the 6-digit PIN shown on your Mac QR Code window.'); return; }
-      cfgLink.value = baseUrl;
-      cfgToken.value = token;
+      if (!baseUrl) { showCfgError('Enter your Mac URL or tap Scan Wi-Fi.'); return; }
+      if (!token) { showCfgError('Enter the 6-digit PIN shown on your Mac.'); return; }
+      cfgLink.value = baseUrl; cfgToken.value = token;
       if (window.AndroidPet) window.AndroidPet.saveConfig(baseUrl, token);
       pollStatus(true);
     }
+    document.getElementById('save-conn-btn').onclick = saveAndConnect;
 
-    document.getElementById('conn-badge').onclick = () => connectPanel.classList.toggle('open');
-    document.getElementById('cfg-close').onclick = () => connectPanel.classList.remove('open');
-    document.getElementById('cfg-save').onclick = () => parseAndSaveLink();
-
-    function apiFetch(path, options = {}) {
-      if (!baseUrl || !token) return Promise.reject('no_config');
-      const sep = path.includes('?') ? '&' : '?';
-      return fetch(`${baseUrl}${path}${sep}token=${encodeURIComponent(token)}`, {
-        ...options,
-        headers: { 'Content-Type': 'application/json', 'X-Pet-Token': token, ...(options.headers || {}) }
-      });
+    function apiFetch(path, opts = {}) {
+      const headers = Object.assign({ 'X-Pet-Token': token }, opts.headers || {});
+      if (opts.body) headers['Content-Type'] = 'application/json';
+      return fetch(baseUrl + path, Object.assign({}, opts, { headers }));
     }
 
     function renderTopics(topics) {
       const key = JSON.stringify(topics) + '|' + (selectedTopic ? selectedTopic.id : 'NEW');
       if (key === lastTopicsKey) return;
       lastTopicsKey = key;
-      topicsList.innerHTML = '';
-      (topics || []).forEach((t) => {
+      topicsCard.innerHTML = '';
+      newTopicBtn.classList.toggle('selected', !selectedTopic);
+
+      if (!topics.length) {
+        topicsCard.innerHTML = '<div class="empty-topics">No topics today yet. Send a command below to start!</div>';
+        return;
+      }
+
+      topics.forEach(t => {
+        const prov = t.provider || 'antigravity';
+        const code = prov === 'claude' ? 'CLD' : (prov === 'chatgpt' ? 'GPT' : 'AGY');
+        const st = t.status || (t.running ? 'working' : 'done');
+        const badgeCls = st === 'approval' ? 'approval' : (st === 'error' ? 'error' : (t.running ? 'running' : 'done'));
+        const badgeText = t.statusLabel || (t.running ? 'Working' : 'Done');
+        const sub = t.cwd ? t.cwd.split('/').filter(Boolean).pop() : (SKIN_NAMES[prov] || 'Antigravity');
+
         const btn = document.createElement('button');
-        btn.className = 'topic-btn' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
-        const st = (t.status || (t.running ? 'working' : 'done')).toLowerCase();
-        const lbl = t.statusLabel || (st === 'done' ? 'Done' : (st === 'working' ? 'Working' : st.charAt(0).toUpperCase() + st.slice(1)));
-        const titleSpan = document.createElement('span');
-        titleSpan.className = 'topic-title-txt';
-        titleSpan.textContent = t.title || 'Recent topic';
-        const badge = document.createElement('span');
-        badge.className = `topic-status st-${st}`;
-        badge.innerHTML = `<span class="ts-dot"></span><span></span>`;
-        badge.querySelector('span:last-child').textContent = lbl;
-        btn.appendChild(titleSpan);
-        btn.appendChild(badge);
+        btn.className = 'topic-row' + (selectedTopic && selectedTopic.id === t.id ? ' selected' : '');
+        btn.innerHTML = `
+          <div class="prov-avatar ${prov}">${code}</div>
+          <div class="topic-info">
+            <div class="topic-title"></div>
+            <div class="topic-sub"></div>
+          </div>
+          <span class="status-badge ${badgeCls}"></span>
+        `;
+        btn.querySelector('.topic-title').textContent = t.title || 'Untitled';
+        btn.querySelector('.topic-sub').textContent = sub;
+        btn.querySelector('.status-badge').textContent = badgeText;
         btn.onclick = () => { selectedTopic = t; lastTopicsKey = ''; renderTopics(topics); };
-        topicsList.appendChild(btn);
+        topicsCard.appendChild(btn);
       });
-      const newBtn = document.createElement('button');
-      newBtn.className = 'topic-btn' + (!selectedTopic ? ' selected' : '');
-      newBtn.textContent = '+ Open new topic';
-      newBtn.onclick = () => { selectedTopic = null; lastTopicsKey = ''; renderTopics(topics); };
-      topicsList.appendChild(newBtn);
     }
 
-    const updateBanner = document.getElementById('update-banner');
-    const updateBannerText = document.getElementById('update-banner-text');
-    const updateBannerBtn = document.getElementById('update-banner-btn');
-    const UPDATE_REPO = 'viniroque3/gemigravity-pet';
-    let androidUpdateInfo = null;
-    let macUpdateLabel = null;
+    newTopicBtn.onclick = () => { selectedTopic = null; lastTopicsKey = ''; renderTopics(window._lastTopics || []); cmdInput.focus(); };
 
-    function isVersionNewer(remote, local) {
-      const clean = (v) => String(v || '').replace(/^v/i, '').trim().split('.').map(x => parseInt(x, 10) || 0);
-      const r = clean(remote), l = clean(local);
-      const n = Math.max(r.length, l.length);
-      for (let i = 0; i < n; i++) {
-        const rv = r[i] || 0, lv = l[i] || 0;
-        if (rv !== lv) return rv > lv;
-      }
+    function isVersionNewer(r, l) {
+      const c = v => String(v || '').replace(/^v/i, '').trim().split('.').map(x => parseInt(x, 10) || 0);
+      const a = c(r), b = c(l), n = Math.max(a.length, b.length);
+      for (let i = 0; i < n; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
       return false;
     }
 
@@ -1519,22 +1174,14 @@
       if (androidUpdateInfo) {
         updateBannerText.textContent = `⬇ App update ${androidUpdateInfo.label} available`;
         updateBannerBtn.textContent = 'Download APK';
-        updateBannerBtn.onclick = () => {
-          if (window.AndroidPet && window.AndroidPet.openExternalUrl) {
-            window.AndroidPet.openExternalUrl(androidUpdateInfo.url);
-          } else {
-            window.open(androidUpdateInfo.url, '_blank');
-          }
-        };
+        updateBannerBtn.onclick = () => window.AndroidPet ? window.AndroidPet.openExternalUrl(androidUpdateInfo.url) : window.open(androidUpdateInfo.url, '_blank');
         updateBanner.classList.add('visible');
       } else if (macUpdateLabel) {
-        updateBannerText.textContent = `⬇ Mac pet update ${macUpdateLabel} available`;
+        updateBannerText.textContent = `⬇ Mac update ${macUpdateLabel} available`;
         updateBannerBtn.textContent = 'Update Mac';
         updateBannerBtn.onclick = async () => {
-          updateBannerBtn.disabled = true;
           updateBannerBtn.textContent = 'Updating...';
           try { await apiFetch('/api/update', { method: 'POST', body: '{}' }); } catch { }
-          setTimeout(() => { updateBannerBtn.disabled = false; }, 5000);
         };
         updateBanner.classList.add('visible');
       } else {
@@ -1543,92 +1190,56 @@
     }
 
     async function checkAndroidUpdates() {
-      const localVer = (window.AndroidPet && window.AndroidPet.getAppVersion) ? window.AndroidPet.getAppVersion() : '1.2';
+      const localVer = (window.AndroidPet && window.AndroidPet.getAppVersion) ? window.AndroidPet.getAppVersion() : '2.2';
       try {
-        const relRes = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { cache: 'no-store' });
-        if (relRes.ok) {
-          const rel = await relRes.json();
-          const tag = rel.tag_name || '';
-          if (tag && isVersionNewer(tag, localVer)) {
-            const apkAsset = (rel.assets || []).find(a => (a.name || '').toLowerCase().endsWith('.apk'));
-            androidUpdateInfo = {
-              label: tag.startsWith('v') ? tag : `v${tag}`,
-              url: apkAsset ? apkAsset.browser_download_url : (rel.html_url || `https://github.com/${UPDATE_REPO}/releases/latest`)
-            };
-            renderUpdateBanner();
-            return;
-          }
-        }
-      } catch { }
-      try {
-        const verRes = await fetch(`https://raw.githubusercontent.com/${UPDATE_REPO}/main/VERSION`, { cache: 'no-store' });
-        if (verRes.ok) {
-          const remoteVer = (await verRes.text()).trim();
+        const res = await fetch(`https://raw.githubusercontent.com/${UPDATE_REPO}/main/VERSION`, { cache: 'no-store' });
+        if (res.ok) {
+          const remoteVer = (await res.text()).trim();
           if (remoteVer && isVersionNewer(remoteVer, localVer)) {
-            androidUpdateInfo = {
-              label: remoteVer.startsWith('v') ? remoteVer : `v${remoteVer}`,
-              url: `https://github.com/${UPDATE_REPO}/releases`
-            };
+            androidUpdateInfo = { label: `v${remoteVer}`, url: `https://github.com/${UPDATE_REPO}/releases` };
             renderUpdateBanner();
           }
         }
       } catch { }
     }
 
-    checkAndroidUpdates();
-    setInterval(checkAndroidUpdates, 30 * 60 * 1000);
-
     async function pollStatus(fromSave = false) {
       if (!baseUrl || !token) return;
       try {
         const res = await apiFetch('/api/status');
-        if (res.status === 401) {
-          if (fromSave) showCfgError('Invalid token. Copy the current token from your Mac QR Code window.');
-          throw new Error('401');
-        }
+        if (res.status === 401) { if (fromSave) showCfgError('Invalid 6-digit PIN.'); throw new Error('401'); }
         if (!res.ok) throw new Error('err');
         const data = await res.json();
         showCfgError('');
-        if (fromSave) connectPanel.classList.remove('open');
-        connDot.classList.add('on');
+        if (fromSave) openConnectSheet(false);
+        connPill.classList.add('connected');
         connText.textContent = 'Connected';
-        if (data.availableUpdate) {
-          macUpdateLabel = data.availableUpdate;
-          renderUpdateBanner();
-        } else if (macUpdateLabel) {
-          macUpdateLabel = null;
-          renderUpdateBanner();
-        }
+
+        if (data.availableUpdate) { macUpdateLabel = data.availableUpdate; renderUpdateBanner(); }
+        else if (macUpdateLabel) { macUpdateLabel = null; renderUpdateBanner(); }
+
         if (Date.now() > manualPreviewUntil) {
-          if (data.skin || data.provider) {
-            body.setAttribute('data-skin', data.skin || data.provider || 'antigravity');
-          }
+          if (data.skin || data.provider) applySkin(data.skin || data.provider);
           setVisualState(data.state || 'idle', data.label || data.state || 'Ready');
         }
         if (data.pendingApproval && data.pendingApproval.requestId) {
           activeApprovalId = data.pendingApproval.requestId;
-          apTitle.textContent = data.userName ? `${data.userName}, I need your approval` : 'Approval needed';
-          apTool.textContent = data.pendingApproval.tool || '';
+          apTitle.textContent = data.userName ? `${data.userName}, approval needed` : 'Approval Needed';
+          apTool.textContent = data.pendingApproval.tool || 'Command';
           apDetail.textContent = data.pendingApproval.detail || '';
-          approvalBox.classList.add('visible');
+          approvalSheet.classList.add('open');
         } else {
           activeApprovalId = '';
-          approvalBox.classList.remove('visible');
+          approvalSheet.classList.remove('open');
         }
-        if (data.lastReply) {
-          replyText.textContent = data.lastReply;
-          replyBox.classList.add('visible');
-        }
-        if (!selectedTopic && Array.isArray(data.topics) && data.topics.length > 0 && lastTopicsKey === '') {
-          selectedTopic = data.topics[0];
-        }
-        renderTopics(data.topics || []);
+        if (data.lastReply) { replyCard.textContent = data.lastReply; replyCard.classList.add('visible'); }
+        window._lastTopics = data.topics || [];
+        if (!selectedTopic && window._lastTopics.length > 0 && lastTopicsKey === '') selectedTopic = window._lastTopics[0];
+        renderTopics(window._lastTopics);
       } catch (err) {
-        connDot.classList.remove('on');
-        connText.textContent = 'Disconnected';
-        if (fromSave && String(err) !== 'Error: 401') {
-          showCfgError('Could not reach Mac. Make sure "Connect Phone (QR Code)" is active on your Mac and both are on the same Wi-Fi.');
-        }
+        connPill.classList.remove('connected');
+        connText.textContent = 'Offline';
+        if (fromSave && String(err) !== 'Error: 401') showCfgError('Could not reach Mac on Wi-Fi.');
       }
     }
 
@@ -1648,22 +1259,19 @@
             cwd: selectedTopic ? (selectedTopic.cwd || '') : ''
           })
         });
-      } catch {
-        connectPanel.classList.add('open');
-      }
-      pollStatus();
+      } catch { setVisualState('error', 'Failed to reach Mac'); }
     }
 
     async function sendApproval(decision) {
       if (!activeApprovalId) return;
-      const reqId = activeApprovalId;
-      approvalBox.classList.remove('visible');
-      await apiFetch('/api/approval', { method: 'POST', body: JSON.stringify({ requestId: reqId, decision }) });
+      const id = activeApprovalId;
+      approvalSheet.classList.remove('open');
+      await apiFetch('/api/approval', { method: 'POST', body: JSON.stringify({ requestId: id, decision }) });
       pollStatus();
     }
 
     document.getElementById('send-btn').onclick = sendCommand;
-    cmdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCommand(); });
+    cmdInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendCommand(); });
     document.getElementById('mic-btn').onclick = () => { if (window.AndroidPet) window.AndroidPet.startVoice(); };
     document.getElementById('ap-allow').onclick = () => sendApproval('allow');
     document.getElementById('ap-deny').onclick = () => sendApproval('deny');
@@ -1682,10 +1290,22 @@
       }
     };
 
+    try {
+      if (window.AndroidPet) {
+        const cfg = JSON.parse(window.AndroidPet.getConfig() || '{}');
+        baseUrl = cfg.baseUrl || ''; token = cfg.token || '';
+        if (baseUrl) cfgLink.value = baseUrl;
+        if (token) cfgToken.value = token;
+        if (!baseUrl || !token) openConnectSheet(true);
+      }
+    } catch { }
+
+    applySkin('antigravity');
     renderTopics([]);
-    loadSavedConfig();
+    checkAndroidUpdates();
     pollStatus();
-    setInterval(pollStatus, 1800);
+    setInterval(() => pollStatus(false), 1800);
+    setInterval(checkAndroidUpdates, 30 * 60 * 1000);
   </script>
 </body>
 

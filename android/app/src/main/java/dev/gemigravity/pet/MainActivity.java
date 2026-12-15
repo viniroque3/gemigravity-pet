@@ -287,6 +287,18 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void setThemeSurface(String hexColor) {
+            runOnUiThread(() -> {
+                try {
+                    int col = Color.parseColor(hexColor);
+                    getWindow().setStatusBarColor(col);
+                    getWindow().setNavigationBarColor(col);
+                    webView.setBackgroundColor(col);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void scanNetwork() {
             scanLanForMac();
         }
