@@ -1670,16 +1670,14 @@
 
     window.GemiMobile = {
       onVoiceResult: (text) => { cmdInput.value = text || ''; cmdInput.focus(); },
-      onHostDiscovered: (url) => {
+      onHostDiscovered: (url, hostName) => {
         mdnsPill.style.display = 'block';
-        mdnsPill.textContent = `Mac found on Wi-Fi: ${url}`;
-        if (!cfgLink.value || cfgLink.value.startsWith('http://')) {
-          cfgLink.value = url;
-        }
+        mdnsPill.textContent = `Auto-detected ${hostName || 'Mac'} on Wi-Fi: ${url}`;
+        cfgLink.value = url;
         baseUrl = url;
         if (token && window.AndroidPet) {
           window.AndroidPet.saveConfig(baseUrl, token);
-          pollStatus();
+          pollStatus(true);
         }
       }
     };

@@ -277,7 +277,13 @@ final class MobileRemoteServer {
 
     init(port: UInt16 = 23335) {
         self.port = port
-        self.token = MobileRemoteServer.generateToken()
+        if let saved = UserDefaults.standard.string(forKey: "GemiGravityMobilePIN"), saved.count == 6 {
+            self.token = saved
+        } else {
+            let fresh = MobileRemoteServer.generateToken()
+            UserDefaults.standard.set(fresh, forKey: "GemiGravityMobilePIN")
+            self.token = fresh
+        }
     }
 
     static func generateToken() -> String {
@@ -287,7 +293,7 @@ final class MobileRemoteServer {
 
     func start() {
         guard !isRunning else { return }
-        token = MobileRemoteServer.generateToken()
+        UserDefaults.standard.set(true, forKey: "GemiGravityMobileEnabled")
         do {
             let params = NWParameters.tcp
             let listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
@@ -371,6 +377,13 @@ final class MobileRemoteServer {
 
             if reqLine.hasPrefix("OPTIONS ") {
                 self.sendResponse("204 No Content", contentType: "text/plain", body: Data(), on: connection)
+                return
+            }
+
+            if reqLine.hasPrefix("GET /api/ping") {
+                let hostName = (Host.current().localizedName ?? "Mac").replacingOccurrences(of: "\"", with: "")
+                let pingJSON = "{\"app\":\"gemigravity-pet\",\"host\":\"\(hostName)\"}"
+                self.sendResponse("200 OK", contentType: "application/json", body: Data(pingJSON.utf8), on: connection)
                 return
             }
 
@@ -521,6 +534,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setupEyeTracking()
         setupPetDragMonitor()
         setupHTTPServer()
+        if UserDefaults.standard.bool(forKey: "GemiGravityMobileEnabled") {
+            mobileServer.start()
+            refreshStatusBarAppearance()
+        }
         setupAutoUpdater()
         stageView.setProvider(activeProvider.rawValue, notify: false)
     }

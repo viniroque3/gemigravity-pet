@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -21,8 +22,18 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends AppCompatActivity {
     private static final int REQ_VOICE = 1001;
@@ -34,6 +45,8 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private NsdManager nsdManager;
     private NsdManager.DiscoveryListener discoveryListener;
+    private WifiManager.MulticastLock multicastLock;
+    private final AtomicBoolean isScanningLan = new AtomicBoolean(false);
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -55,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
 
         requestNeededPermissions();
         startMdnsDiscovery();
+        scanLanForMac();
         maybeStartMonitorService();
     }
 
@@ -86,8 +100,21 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void notifyHostDiscovered(String url, String hostName) {
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "window.GemiMobile && window.GemiMobile.onHostDiscovered(" + JSONObject.quote(url) + ", " + JSONObject.quote(hostName) + ");",
+            null
+        ));
+    }
+
     private void startMdnsDiscovery() {
         try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                multicastLock = wm.createMulticastLock("gemigravity_mdns");
+                multicastLock.setReferenceCounted(true);
+                multicastLock.acquire();
+            }
             nsdManager = (NsdManager) getSystemService(Context.NSD_SERVICE);
             if (nsdManager == null) return;
             discoveryListener = new NsdManager.DiscoveryListener() {
@@ -100,10 +127,8 @@ public class MainActivity extends AppCompatActivity {
                                 InetAddress host = si.getHost();
                                 if (host != null && host.getHostAddress() != null) {
                                     String discovered = "http://" + host.getHostAddress() + ":" + si.getPort();
-                                    runOnUiThread(() -> webView.evaluateJavascript(
-                                        "window.GemiMobile && window.GemiMobile.onHostDiscovered(" + JSONObject.quote(discovered) + ");",
-                                        null
-                                    ));
+                                    String name = si.getServiceName() != null ? si.getServiceName() : "Mac";
+                                    notifyHostDiscovered(discovered, name);
                                 }
                             }
                         });
@@ -118,12 +143,86 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
+    private String getLocalWifiSubnetPrefix() {
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces.hasMoreElements()) {
+                NetworkInterface iface = ifaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback()) continue;
+                Enumeration<InetAddress> addrs = iface.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                        String ip = addr.getHostAddress();
+                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
+                            int lastDot = ip.lastIndexOf('.');
+                            if (lastDot > 0) return ip.substring(0, lastDot + 1);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private void scanLanForMac() {
+        if (!isScanningLan.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            ExecutorService pool = Executors.newFixedThreadPool(32);
+            try {
+                String prefix = getLocalWifiSubnetPrefix();
+                if (prefix == null) return;
+                AtomicBoolean found = new AtomicBoolean(false);
+                for (int i = 1; i <= 254; i++) {
+                    final String ip = prefix + i;
+                    pool.submit(() -> {
+                        if (found.get()) return;
+                        HttpURLConnection conn = null;
+                        try {
+                            URL u = new URL("http://" + ip + ":23335/api/ping");
+                            conn = (HttpURLConnection) u.openConnection();
+                            conn.setConnectTimeout(220);
+                            conn.setReadTimeout(250);
+                            conn.setRequestMethod("GET");
+                            if (conn.getResponseCode() == 200) {
+                                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                                StringBuilder sb = new StringBuilder();
+                                String line;
+                                while ((line = br.readLine()) != null) sb.append(line);
+                                br.close();
+                                JSONObject obj = new JSONObject(sb.toString());
+                                if ("gemigravity-pet".equals(obj.optString("app"))) {
+                                    if (found.compareAndSet(false, true)) {
+                                        String host = obj.optString("host", "Mac");
+                                        notifyHostDiscovered("http://" + ip + ":23335", host);
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {
+                        } finally {
+                            if (conn != null) conn.disconnect();
+                        }
+                    });
+                }
+                pool.shutdown();
+                pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+            } finally {
+                pool.shutdownNow();
+                isScanningLan.set(false);
+            }
+        }).start();
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
         try {
             if (nsdManager != null && discoveryListener != null) {
                 nsdManager.stopServiceDiscovery(discoveryListener);
+            }
+            if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
             }
         } catch (Exception ignored) {}
     }
@@ -185,6 +284,11 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(intent);
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public void scanNetwork() {
+            scanLanForMac();
         }
 
         @JavascriptInterface
