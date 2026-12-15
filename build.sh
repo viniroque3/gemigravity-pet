@@ -54,12 +54,13 @@ fi
 
 swiftc -O -swift-version 5 \
   -framework Cocoa \
-  -framework WebKit \
   -framework Network \
   -framework Speech \
   -framework AVFoundation \
   -framework CoreImage \
   -framework Security \
+  "$ROOT_DIR/Sources/PetCanvasView.swift" \
+  "$ROOT_DIR/Sources/PetOverlayUI.swift" \
   "$ROOT_DIR/Sources/main.swift" \
   -o "$MACOS/GemiGravityPet"
 

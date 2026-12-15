@@ -1,5 +1,4 @@
 import Cocoa
-import WebKit
 import Network
 import Speech
 import AVFoundation
@@ -60,117 +59,11 @@ final class PetPanel: NSPanel {
     override var canBecomeMain: Bool { true }
 }
 
-// MARK: - Draggable Transparent WKWebView
-
-final class PetWebView: WKWebView {
-    var onRightClick: ((NSEvent) -> Void)?
-    var onDragHover: ((Bool) -> Void)?
-    var onFilesDropped: (([String]) -> Void)?
-    var petAreaHeight: CGFloat = 156
-    private var dragStartScreen: NSPoint?
-    private var windowStartOrigin: NSPoint?
-    private var didDrag = false
-
-    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
-        super.init(frame: frame, configuration: configuration)
-        registerForDraggedTypes([.fileURL])
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        registerForDraggedTypes([.fileURL])
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        if hasFileURLs(sender) {
-            onDragHover?(true)
-            return .copy
-        }
-        return []
-    }
-
-    override func draggingExited(_ sender: NSDraggingInfo?) {
-        onDragHover?(false)
-    }
-
-    override func draggingEnded(_ sender: NSDraggingInfo) {
-        onDragHover?(false)
-    }
-
-    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        return hasFileURLs(sender)
-    }
-
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        onDragHover?(false)
-        let urls = extractFileURLs(sender)
-        guard !urls.isEmpty else { return false }
-        let paths = urls.map { $0.path }
-        DispatchQueue.main.async { [weak self] in
-            self?.onFilesDropped?(paths)
-        }
-        return true
-    }
-
-    private func hasFileURLs(_ info: NSDraggingInfo) -> Bool {
-        return !extractFileURLs(info).isEmpty
-    }
-
-    private func extractFileURLs(_ info: NSDraggingInfo) -> [URL] {
-        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-        return (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        let local = convert(event.locationInWindow, from: nil)
-        // Only drag when grabbing the pet area; upper area is for text input & reply card
-        if local.y <= petAreaHeight {
-            dragStartScreen = NSEvent.mouseLocation
-            windowStartOrigin = window?.frame.origin
-            didDrag = false
-        } else {
-            dragStartScreen = nil
-            windowStartOrigin = nil
-        }
-        super.mouseDown(with: event)
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let start = dragStartScreen, let origin = windowStartOrigin, let win = window else {
-            super.mouseDragged(with: event)
-            return
-        }
-        let current = NSEvent.mouseLocation
-        let dx = current.x - start.x
-        let dy = current.y - start.y
-        if hypot(dx, dy) > 4 {
-            didDrag = true
-            win.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y + dy))
-        }
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        let wasDrag = didDrag
-        dragStartScreen = nil
-        windowStartOrigin = nil
-        didDrag = false
-        if !wasDrag {
-            super.mouseUp(with: event)
-        }
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        onRightClick?(event)
-    }
-}
-
 // MARK: - Native macOS Speech-to-Text Controller
 
 final class SpeechController {
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer()
-    private let audioEngine = AVAudioEngine()
+    private lazy var speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer()
+    private lazy var audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private(set) var isListening = false
@@ -256,6 +149,7 @@ final class SpeechController {
     }
 
     func stop() {
+        guard isListening else { return }
         if audioEngine.isRunning {
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
@@ -547,9 +441,9 @@ final class MobileRemoteServer {
 
 // MARK: - App Delegate
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var panel: PetPanel!
-    private var webView: PetWebView!
+    private var stageView: PetStageView!
     private var statusItem: NSStatusItem!
     private var server: LocalHTTPServer!
     private let mobileServer = MobileRemoteServer(port: 23335)
@@ -628,10 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         setupPetDragMonitor()
         setupHTTPServer()
         setupAutoUpdater()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self = self else { return }
-            self.evalJS("window.GemiGravity && window.GemiGravity.setProvider('\(self.activeProvider.rawValue)', false);")
-        }
+        stageView.setProvider(activeProvider.rawValue, notify: false)
     }
 
     private func setupWindow() {
@@ -655,123 +546,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         panel.hidesOnDeactivate = false
         panel.delegate = self
 
-        let contentController = WKUserContentController()
-        contentController.add(self, name: "pet")
-        let config = WKWebViewConfiguration()
-        config.userContentController = contentController
-        config.websiteDataStore = .nonPersistent()
-        config.suppressesIncrementalRendering = true
-
-        webView = PetWebView(frame: NSRect(origin: .zero, size: rect.size), configuration: config)
-        webView.autoresizingMask = [.width, .height]
-        webView.setValue(false, forKey: "drawsBackground")
-        webView.onRightClick = { [weak self] event in
+        stageView = PetStageView(frame: NSRect(origin: .zero, size: rect.size))
+        stageView.autoresizingMask = [.width, .height]
+        stageView.canvas.setPetSize(compactSize)
+        stageView.canvas.onRightClick = { [weak self] event in
             guard let self = self else { return }
-            NSMenu.popUpContextMenu(self.buildMenu(), with: event, for: self.webView)
+            NSMenu.popUpContextMenu(self.buildMenu(), with: event, for: self.stageView)
         }
-        webView.onDragHover = { [weak self] hovering in
-            self?.evalJS("window.GemiGravity && window.GemiGravity.setDragOver(\(hovering ? "true" : "false"));")
-        }
-        webView.onFilesDropped = { [weak self] paths in
-            guard let self = self, !paths.isEmpty else { return }
-            if let data = try? JSONSerialization.data(withJSONObject: paths),
-               let jsonStr = String(data: data, encoding: .utf8) {
+        stageView.onExpandChange = { [weak self] expanded in
+            guard let self = self else { return }
+            if expanded {
+                self.stageView.setTopics(self.loadRecentTopics())
                 self.setExpanded(true, focusWindow: true)
-                self.evalJS("window.GemiGravity && window.GemiGravity.addAttachments(\(jsonStr));")
+            } else {
+                self.speech.stop()
+                self.setExpanded(false, focusWindow: false)
             }
         }
-
-        if let htmlURL = Bundle.main.url(forResource: "pet", withExtension: "html") {
-            webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
-        } else {
-            let fallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web/pet.html")
-            webView.loadFileURL(fallback, allowingReadAccessTo: fallback.deletingLastPathComponent())
+        stageView.onMicToggle = { [weak self] in
+            self?.speech.toggle()
+        }
+        stageView.onProviderChanged = { [weak self] raw in
+            if let prov = AgentProvider(rawValue: raw) {
+                self?.setActiveProvider(prov)
+            }
+        }
+        stageView.onOpenTopic = { [weak self] item in
+            guard let self = self else { return }
+            let prov = AgentProvider(rawValue: item.provider) ?? self.activeProvider
+            self.openTopic(provider: prov, topicId: item.id, title: item.title, cwd: item.cwd)
+        }
+        stageView.onExecuteCommand = { [weak self] text, topic, files, rawProv in
+            guard let self = self else { return }
+            let lower = text.lowercased()
+            if lower.hasPrefix("/") || ["dormir", "sleep", "acordar", "wake", "mini", "dnd"].contains(lower) {
+                self.handleCommand(text)
+                return
+            }
+            let prov = AgentProvider(rawValue: rawProv) ?? self.activeProvider
+            self.executePrompt(
+                text,
+                provider: prov,
+                topicId: topic?.id ?? "",
+                topicTitle: topic?.title ?? "",
+                projectId: topic?.projectId ?? "",
+                cwd: topic?.cwd ?? "",
+                attachments: files
+            )
+        }
+        stageView.onApprovalDecision = { [weak self] reqId, decision in
+            self?.resolveApproval(requestId: reqId, decision: decision)
         }
 
-        panel.contentView = webView
+        panel.contentView = stageView
         panel.orderFrontRegardless()
     }
 
     private func setupSpeechCallbacks() {
         speech.onStateChange = { [weak self] listening in
-            self?.evalJS("window.GemiGravity && window.GemiGravity.setMicState(\(listening ? "true" : "false"));")
+            self?.stageView.setMicListening(listening)
         }
-        speech.onTranscript = { [weak self] text, isFinal in
-            guard let self = self else { return }
-            let escaped = self.jsEscape(text)
-            self.evalJS("window.GemiGravity && window.GemiGravity.setTranscript('\(escaped)', \(isFinal ? "true" : "false"));")
+        speech.onTranscript = { [weak self] text, _ in
+            self?.stageView.setTranscript(text)
         }
         speech.onError = { [weak self] msg in
-            guard let self = self else { return }
-            self.evalJS("window.GemiGravity && window.GemiGravity.setMicState(false);")
-            self.evalJS("window.GemiGravity && window.GemiGravity.showBubble('\(self.jsEscape(msg))', 4000);")
+            self?.stageView.setMicListening(false)
+            self?.stageView.showBubble(msg, autoHide: 4.0)
         }
     }
 
-    // MARK: - WKScriptMessageHandler
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any],
-              let action = body["action"] as? String else { return }
-
-        switch action {
-        case "openCommandBar":
-            setExpanded(true, focusWindow: true)
-            let topicsJSON = loadRecentTopicsJSON()
-            evalJS("window.GemiGravity && window.GemiGravity.setRecentTopics(\(topicsJSON));")
-        case "closeCommandBar":
-            speech.stop()
-            setExpanded(false, focusWindow: false)
-        case "toggleMic":
-            speech.toggle()
-        case "stopMic":
-            speech.stop()
-        case "submitCommand":
-            if let text = body["text"] as? String {
-                handleCommand(text)
-            }
-        case "setProvider":
-            if let rawProv = body["provider"] as? String, let prov = AgentProvider(rawValue: rawProv) {
-                setActiveProvider(prov)
-            }
-        case "executeForTopic":
-            if let text = body["text"] as? String {
-                let topicId = body["topicId"] as? String ?? ""
-                let topicTitle = body["topicTitle"] as? String ?? ""
-                let projectId = body["projectId"] as? String ?? ""
-                let cwd = body["cwd"] as? String ?? ""
-                let attachments = body["attachments"] as? [String] ?? []
-                let provStr = body["provider"] as? String ?? activeProvider.rawValue
-                let prov = AgentProvider(rawValue: provStr) ?? activeProvider
-                executePrompt(text, provider: prov, topicId: topicId, topicTitle: topicTitle, projectId: projectId, cwd: cwd, attachments: attachments)
-            }
-        case "cancelTopicPicker":
-            setExpanded(false, focusWindow: false)
-        case "openTopicWindow":
-            let topicId = body["topicId"] as? String ?? ""
-            let title = body["title"] as? String ?? ""
-            let cwd = body["cwd"] as? String ?? ""
-            let provStr = body["provider"] as? String ?? activeProvider.rawValue
-            let prov = AgentProvider(rawValue: provStr) ?? activeProvider
-            openTopic(provider: prov, topicId: topicId, title: title, cwd: cwd)
-        case "approvalDecision":
-            let reqId = body["requestId"] as? String ?? ""
-            let decision = body["decision"] as? String ?? "ask"
-            resolveApproval(requestId: reqId, decision: decision)
-        default:
-            break
+    private func loadRecentTopics() -> [PetTopicItem] {
+        let jsonStr = loadRecentTopicsJSON()
+        guard let data = jsonStr.data(using: .utf8),
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return arr.map { d in
+            PetTopicItem(
+                id: d["id"] as? String ?? "",
+                title: d["title"] as? String ?? "Untitled",
+                provider: d["provider"] as? String ?? "antigravity",
+                projectId: d["projectId"] as? String ?? "",
+                cwd: d["cwd"] as? String ?? "",
+                running: d["running"] as? Bool ?? false,
+                statusLabel: d["statusLabel"] as? String ?? "Done"
+            )
         }
     }
 
     func windowDidResignKey(_ notification: Notification) {
         if isExpanded && !speech.isListening && pendingApprovals.isEmpty {
-            evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+            stageView.dismissAllOverlays()
         }
     }
 
     func applicationDidResignActive(_ notification: Notification) {
         if isExpanded && !speech.isListening && pendingApprovals.isEmpty {
-            evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+            stageView.dismissAllOverlays()
         }
     }
 
@@ -1033,10 +902,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             break
         }
 
-        // Show the 2 most recent active topics before executing
-        let topicsJSON = loadRecentTopicsJSON()
-        setExpanded(true, focusWindow: true)
-        evalJS("window.GemiGravity && window.GemiGravity.showTopicPicker(\(topicsJSON), '\(jsEscape(trimmed))');")
+        stageView.setTopics(loadRecentTopics())
+        stageView.setCommandBarOpen(true)
+        stageView.setTranscript(trimmed)
     }
 
     private func executePrompt(_ prompt: String, provider: AgentProvider? = nil, topicId: String, topicTitle: String, projectId: String, cwd: String, attachments: [String] = []) {
@@ -1071,7 +939,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
                     self.lastReplyText = text
                     self.setExpanded(true, focusWindow: false)
                     self.sendStateToWeb(state: "happy", label: "\(self.userName), finished: \(shortTask)")
-                    self.evalJS("window.GemiGravity && window.GemiGravity.showReply('\(self.jsEscape(text))');")
+                    self.stageView.showReply(text)
                 } else {
                     self.sendStateToWeb(state: "error", label: "\(self.userName), error calling \(targetProvider.displayName)")
                 }
@@ -1412,7 +1280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
 
             switch event.type {
             case .leftMouseDown:
-                if event.locationInWindow.y <= self.webView.petAreaHeight {
+                if self.stageView.canvas.isPointInPet(event.locationInWindow) {
                     self.dragStartScreen = NSEvent.mouseLocation
                     self.windowStartOrigin = self.panel.frame.origin
                     self.didDragPet = false
@@ -1460,7 +1328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             guard abs(dx - self.lastEyeDx) > 0.015 || abs(dy - self.lastEyeDy) > 0.015 else { return }
             self.lastEyeDx = dx
             self.lastEyeDy = dy
-            self.evalJS(String(format: "window.GemiGravity && window.GemiGravity.lookAt(%.2f, %.2f);", dx, dy))
+            self.stageView.canvas.lookAt(dx: dx, dy: dy)
         }
     }
 
@@ -1645,7 +1513,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
         setExpanded(true, focusWindow: true)
         sendStateToWeb(state: "approval", label: "\(userName), I need your approval!")
-        evalJS("window.GemiGravity && window.GemiGravity.showApproval('\(jsEscape(requestId))', '\(jsEscape(tool))', '\(jsEscape(detail))', '\(jsEscape(userName))');")
+        stageView.showApproval(requestId: requestId, title: "\(userName), I need your approval", tool: tool, detail: detail)
     }
 
     private func resolveApproval(requestId: String, decision: String) {
@@ -1656,7 +1524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         if let completion = pendingApprovals.removeValue(forKey: requestId) {
             completion(decision)
         }
-        evalJS("window.GemiGravity && window.GemiGravity.hideApproval();")
+        stageView.hideApproval()
         setExpanded(false, focusWindow: false)
         if decision == "allow" {
             sendStateToWeb(state: "working", label: "Allowed!")
@@ -1667,24 +1535,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         }
     }
 
-    private func evalJS(_ js: String) {
-        webView.evaluateJavaScript(js, completionHandler: nil)
-    }
-
-    private func jsEscape(_ str: String) -> String {
-        return str
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "")
-    }
-
     private func sendStateToWeb(state: String, label: String?) {
         currentStateName = state
         currentStateLabel = label ?? state
-        let escapedState = jsEscape(state)
-        let escapedLabel = jsEscape((label ?? "").replacingOccurrences(of: "\n", with: " "))
-        evalJS("window.GemiGravity && window.GemiGravity.setState('\(escapedState)', '\(escapedLabel)');")
+        let cleanedLabel = label?.replacingOccurrences(of: "\n", with: " ")
+        stageView.setState(state, label: cleanedLabel)
 
         watchdogTimer?.invalidate()
         if ["thinking", "working", "planning", "swarm", "searching"].contains(state) {
@@ -1695,7 +1550,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     @objc private func openCommandFromMenu() {
-        evalJS("window.GemiGravity && window.GemiGravity.setCommandBarOpen(true);")
+        stageView.setTopics(loadRecentTopics())
+        stageView.setCommandBarOpen(true)
     }
 
     @objc private func previewState(_ sender: NSMenuItem) {
@@ -1710,8 +1566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     @objc private func changeSize(_ sender: NSMenuItem) {
         guard let num = sender.representedObject as? NSNumber else { return }
         compactSize = CGFloat(num.doubleValue)
-        webView.petAreaHeight = compactSize * 0.8
-        evalJS("window.GemiGravity && window.GemiGravity.setScale(\(Int(compactSize)));")
+        stageView.canvas.setPetSize(compactSize)
         setExpanded(isExpanded, focusWindow: false)
         statusItem.menu = buildMenu()
     }
@@ -1720,7 +1575,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         miniMode.toggle()
         if miniMode {
             if isExpanded {
-                evalJS("window.GemiGravity && window.GemiGravity.dismissOverlays();")
+                stageView.dismissAllOverlays()
             }
             preMiniOrigin = panel.frame.origin
             if let screen = NSScreen.main?.visibleFrame {
@@ -1735,21 +1590,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             panel.setFrame(frame, display: true, animate: true)
             preMiniOrigin = nil
         }
-        evalJS("window.GemiGravity && window.GemiGravity.setMiniMode(\(miniMode ? "true" : "false"));")
+        stageView.canvas.isMiniMode = miniMode
         statusItem.menu = buildMenu()
     }
 
     private func applySkin(_ skin: String) {
         let valid = ["antigravity", "claude", "chatgpt"].contains(skin) ? skin : "antigravity"
         activeSkin = valid
-        evalJS("window.GemiGravity && window.GemiGravity.setSkin('\(valid)');")
+        stageView.canvas.setSkin(valid)
     }
 
     private func setActiveProvider(_ provider: AgentProvider) {
         activeProvider = provider
         activeSkin = provider.rawValue
         UserDefaults.standard.set(provider.rawValue, forKey: "GemiGravityProvider")
-        evalJS("window.GemiGravity && window.GemiGravity.setProvider('\(provider.rawValue)', false);")
+        stageView.setProvider(provider.rawValue, notify: false)
         refreshStatusBarAppearance()
     }
 
