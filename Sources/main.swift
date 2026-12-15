@@ -4,6 +4,7 @@ import Speech
 import AVFoundation
 import CoreImage
 import Security
+import ApplicationServices
 import Darwin
 
 enum AgentProvider: String, CaseIterable {
@@ -685,6 +686,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 frame.origin.y = max(screen.minY + 8, min(screen.maxY - targetHeight - 8, frame.origin.y))
             }
             panel.setFrame(frame, display: true, animate: false)
+            stageView.needsLayout = true
+            stageView.layoutSubtreeIfNeeded()
         }
 
         if focusWindow {
@@ -809,15 +812,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             setExpanded(false, focusWindow: false)
             if proc.terminationStatus == 0 {
                 if !trimmedTitle.isEmpty {
-                    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.45) { [weak self] in
+                    let trusted = AXIsProcessTrusted()
+                    if !trusted {
+                        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                        _ = AXIsProcessTrustedWithOptions(opts)
+                        sendStateToWeb(state: "happy", label: "Allow Accessibility · or press ⌘⇧A + ⌘V")
+                        return
+                    }
+                    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.5) { [weak self] in
                         let script = """
                         tell application "Antigravity IDE" to activate
-                        delay 0.15
+                        delay 0.20
                         tell application "System Events"
+                            keystroke "l" using {command down}
+                            delay 0.20
                             keystroke "a" using {command down, shift down}
-                            delay 0.25
-                            keystroke "v" using {command down}
                             delay 0.30
+                            keystroke "v" using {command down}
+                            delay 0.35
                             key code 36
                         end tell
                         """

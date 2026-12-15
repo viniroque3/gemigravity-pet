@@ -10,6 +10,10 @@ struct PetTopicItem {
     let statusLabel: String
 }
 
+final class FlippedDocumentView: NSView {
+    override var isFlipped: Bool { true }
+}
+
 final class PetStageView: NSView, NSTextFieldDelegate {
     let canvas = PetCanvasView()
 
@@ -49,6 +53,7 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         "chatgpt": NSButton()
     ]
     private let topicScroll = NSScrollView()
+    private let topicDoc = FlippedDocumentView()
     private let topicStack = NSStackView()
 
     private let replyCard = PetStageView.makeGlassBox(radius: 14)
@@ -183,10 +188,11 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         topicStack.spacing = 4
         topicStack.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
 
+        topicDoc.addSubview(topicStack)
         topicScroll.drawsBackground = false
         topicScroll.hasVerticalScroller = true
         topicScroll.autohidesScrollers = true
-        topicScroll.documentView = topicStack
+        topicScroll.documentView = topicDoc
         topicCard.addSubview(topicScroll)
         topicCard.isHidden = true
         addSubview(topicCard)
@@ -294,21 +300,25 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         attachLabel.isHidden = !hasAttach
         attachLabel.frame = NSRect(x: 12, y: uiBottom + 48, width: w - 24, height: 18)
 
-        // Topic Card (clamped strictly inside window bounds!)
+        // Topic Card (strictly clamped inside window bounds, never clips top!)
         let topicY = uiBottom + (hasAttach ? 70 : 50)
-        let maxTopicH = max(120, bounds.height - topicY - 10)
+        let availableH = max(0, bounds.height - topicY - 10)
         let topicW = min(w - 16, 304)
-        topicCard.frame = NSRect(x: (w - topicW) / 2, y: topicY, width: topicW, height: maxTopicH)
-        topicCard.viewWithTag(901)?.frame = NSRect(x: 10, y: maxTopicH - 24, width: topicW - 40, height: 16)
-        topicCard.viewWithTag(902)?.frame = NSRect(x: topicW - 26, y: maxTopicH - 25, width: 18, height: 18)
+        topicCard.frame = NSRect(x: (w - topicW) / 2, y: topicY, width: topicW, height: availableH)
+        topicCard.viewWithTag(901)?.frame = NSRect(x: 10, y: max(0, availableH - 24), width: topicW - 40, height: 16)
+        topicCard.viewWithTag(902)?.frame = NSRect(x: topicW - 26, y: max(0, availableH - 25), width: 18, height: 18)
 
         let pillW = (topicW - 24) / 3
         for (i, key) in ["antigravity", "claude", "chatgpt"].enumerated() {
-            providerButtons[key]?.frame = NSRect(x: 8 + CGFloat(i) * (pillW + 4), y: maxTopicH - 52, width: pillW, height: 22)
+            providerButtons[key]?.frame = NSRect(x: 8 + CGFloat(i) * (pillW + 4), y: max(0, availableH - 52), width: pillW, height: 22)
         }
-        let scrollH = max(40, maxTopicH - 64)
-        topicScroll.frame = NSRect(x: 8, y: 8, width: topicW - 16, height: scrollH)
-        topicStack.frame = NSRect(x: 0, y: 0, width: topicW - 16, height: max(scrollH, topicStack.fittingSize.height))
+        let scrollH = max(24, availableH - 64)
+        let innerW = topicW - 16
+        topicScroll.frame = NSRect(x: 8, y: 8, width: innerW, height: scrollH)
+        let stackH = max(scrollH, topicStack.fittingSize.height)
+        topicDoc.frame = NSRect(x: 0, y: 0, width: innerW, height: stackH)
+        topicStack.frame = NSRect(x: 0, y: 0, width: innerW, height: topicStack.fittingSize.height)
+        topicScroll.contentView.scroll(to: .zero)
 
         // Reply Card
         let rW = min(w - 16, 304)
@@ -417,7 +427,9 @@ final class PetStageView: NSView, NSTextFieldDelegate {
             row.alignment = .left
             let tag = t.provider == "claude" ? "Claude" : (t.provider == "chatgpt" ? "GPT" : "AGY")
             let dot = t.running ? "● " : ""
-            row.title = "  \(idx + 1). \(dot)\(t.title)  [\(tag)] ↗"
+            let shortTitle = t.title.count > 26 ? String(t.title.prefix(26)) + "…" : t.title
+            row.title = "  \(idx + 1). \(dot)\(shortTitle) [\(tag)] ↗"
+            row.lineBreakMode = .byTruncatingTail
             row.font = .systemFont(ofSize: 11.5, weight: .medium)
             row.contentTintColor = .white
             row.tag = idx

@@ -59,6 +59,7 @@ swiftc -O -swift-version 5 \
   -framework AVFoundation \
   -framework CoreImage \
   -framework Security \
+  -framework ApplicationServices \
   "$ROOT_DIR/Sources/PetCanvasView.swift" \
   "$ROOT_DIR/Sources/PetOverlayUI.swift" \
   "$ROOT_DIR/Sources/main.swift" \
