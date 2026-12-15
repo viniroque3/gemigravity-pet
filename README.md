@@ -80,13 +80,13 @@ open /Applications/GemiGravityPet.app
 
 ---
 
-### Windows (.NET 8 + WinForms + WebView2)
+### Windows (100% Native Rust — Zero WebView2)
 
-**Requirements:** Windows 10/11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).
+**Requirements:** Windows 10/11 and [Rust](https://rustup.rs/) (`cargo`). Produces a single ~5 MB native `.exe` using ~15–25 MB RAM.
 
 ```powershell
 .\windows\build.ps1
-.\dist\windows\GemiGravityPet.exe
+.\dist\GemiGravityPet-windows-x64.exe
 ```
 
 ---
@@ -136,9 +136,10 @@ gemigravity-pet/
 │   └── main.swift              # Native macOS app (AppKit + WKWebView + NWListener + Speech + QR)
 ├── build.sh                    # Builds macOS .app bundle with AppIconWhite.icns
 ├── windows/
-│   ├── GemiGravityPet.csproj   # .NET 8 Windows project
-│   ├── Program.cs              # Native Windows app (WinForms + WebView2 + HttpListener + Speech)
-│   └── build.ps1               # Builds single-file Windows .exe
+│   ├── Cargo.toml              # Native Rust Windows crate (eframe/egui + tiny_http)
+│   ├── src/main.rs             # Transparent floating pet, local HTTP server & command dispatch
+│   ├── src/pet_renderer.rs     # Native 3 skins + 10 animations + 3D orbit renderer
+│   └── build.ps1               # Builds single-file Windows .exe (cargo build --release)
 ├── linux/
 │   ├── gemigravity_pet.py      # Native Linux app (GTK3 + WebKit2GTK + ThreadingHTTPServer)
 │   └── install.sh              # Installs Linux .desktop launcher
