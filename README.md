@@ -34,18 +34,20 @@
 
 ## Animation Gallery
 
-| State | Preview | Trigger | Quick Command |
-| :--- | :---: | :--- | :--- |
-| **Idle** | <img src="docs/previews/state-idle.gif" width="96" alt="Idle"> | Levitating smoothly, tracking your cursor with its eyes, and blinking naturally | `/idle` |
-| **Thinking** | <img src="docs/previews/state-thinking.gif" width="96" alt="Thinking"> | `PreInvocation` — swings a little mallet side to side with impact sparks | `/think` |
-| **Working** | <img src="docs/previews/state-working.gif" width="96" alt="Working"> | `PostToolUse` — running tools (commands, reading/editing files) | `/work` |
-| **Planning** | <img src="docs/previews/state-planning.gif" width="96" alt="Planning"> | Writing an implementation plan — blueprint clipboard with animated checklist & sketching pencil | `/plan` |
-| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.gif" width="96" alt="Swarm"> | Orchestrating subagents — conductor baton + 3 tiny builder subagents wearing yellow hard hats | `/swarm` |
-| **Searching Web** | <img src="docs/previews/state-searching.gif" width="96" alt="Searching"> | Web research — wireframe globe with pulsing radar + sweeping magnifying glass | `/search` |
-| **Needs Approval** | <img src="docs/previews/state-approval.gif" width="96" alt="Approval"> | Sensitive command — blinking amber shield + interactive **Allow / Deny** card | `/approval` |
-| **Happy** | <img src="docs/previews/state-happy.gif" width="96" alt="Happy"> | `Stop` — joyful double hop, sparkles, and personalized task completion notice | `/happy` |
-| **Error** | <img src="docs/previews/state-error.gif" width="96" alt="Error"> | Tool failure — `X X` eyes, shake, and blinking red alert triangle above head | `/error` |
-| **Sleeping** | <img src="docs/previews/state-sleeping.gif" width="96" alt="Sleeping"> | 60s of inactivity — closed eyes and floating `z Z Z` rising above head | `/sleep` |
+All 10 animations automatically adapt to the active skin (**Antigravity**, **Claude Code / Clauddy**, and **ChatGPT**):
+
+| State | Antigravity | Claude Code (Clauddy) | ChatGPT | Trigger | Quick Command |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **Idle** | <img src="docs/previews/state-idle.gif" width="84" alt="Antigravity Idle"> | <img src="docs/previews/claude-state-idle.gif" width="84" alt="Claude Idle"> | <img src="docs/previews/chatgpt-state-idle.gif" width="84" alt="ChatGPT Idle"> | Levitating smoothly, tracking your cursor with its eyes, and blinking naturally | `/idle` |
+| **Thinking** | <img src="docs/previews/state-thinking.gif" width="84" alt="Antigravity Thinking"> | <img src="docs/previews/claude-state-thinking.gif" width="84" alt="Claude Thinking"> | <img src="docs/previews/chatgpt-state-thinking.gif" width="84" alt="ChatGPT Thinking"> | `PreInvocation` — swings a little mallet side to side with spinning logo crown | `/think` |
+| **Working** | <img src="docs/previews/state-working.gif" width="84" alt="Antigravity Working"> | <img src="docs/previews/claude-state-working.gif" width="84" alt="Claude Working"> | <img src="docs/previews/chatgpt-state-working.gif" width="84" alt="ChatGPT Working"> | `PostToolUse` — running tools (commands, reading/editing files) | `/work` |
+| **Planning** | <img src="docs/previews/state-planning.gif" width="84" alt="Antigravity Planning"> | <img src="docs/previews/claude-state-planning.gif" width="84" alt="Claude Planning"> | <img src="docs/previews/chatgpt-state-planning.gif" width="84" alt="ChatGPT Planning"> | Writing an implementation plan — blueprint clipboard & sketching pencil | `/plan` |
+| **Subagents (Swarm)** | <img src="docs/previews/state-swarm.gif" width="84" alt="Antigravity Swarm"> | <img src="docs/previews/claude-state-swarm.gif" width="84" alt="Claude Swarm"> | <img src="docs/previews/chatgpt-state-swarm.gif" width="84" alt="ChatGPT Swarm"> | Orchestrating subagents — conductor baton + 3 skin-matched builder subagents in yellow hard hats | `/swarm` |
+| **Searching Web** | <img src="docs/previews/state-searching.gif" width="84" alt="Antigravity Searching"> | <img src="docs/previews/claude-state-searching.gif" width="84" alt="Claude Searching"> | <img src="docs/previews/chatgpt-state-searching.gif" width="84" alt="ChatGPT Searching"> | Web research — wireframe globe with pulsing radar + sweeping magnifying glass | `/search` |
+| **Needs Approval** | <img src="docs/previews/state-approval.gif" width="84" alt="Antigravity Approval"> | <img src="docs/previews/claude-state-approval.gif" width="84" alt="Claude Approval"> | <img src="docs/previews/chatgpt-state-approval.gif" width="84" alt="ChatGPT Approval"> | Sensitive command — blinking amber shield + interactive **Allow / Deny** card | `/approval` |
+| **Happy** | <img src="docs/previews/state-happy.gif" width="84" alt="Antigravity Happy"> | <img src="docs/previews/claude-state-happy.gif" width="84" alt="Claude Happy"> | <img src="docs/previews/chatgpt-state-happy.gif" width="84" alt="ChatGPT Happy"> | `Stop` — joyful bounce, sparkles, and concise finished topic notice | `/happy` |
+| **Error** | <img src="docs/previews/state-error.gif" width="84" alt="Antigravity Error"> | <img src="docs/previews/claude-state-error.gif" width="84" alt="Claude Error"> | <img src="docs/previews/chatgpt-state-error.gif" width="84" alt="ChatGPT Error"> | Tool failure — `X X` eyes, shake, and blinking red alert triangle above head | `/error` |
+| **Sleeping** | <img src="docs/previews/state-sleeping.gif" width="84" alt="Antigravity Sleeping"> | <img src="docs/previews/claude-state-sleeping.gif" width="84" alt="Claude Sleeping"> | <img src="docs/previews/chatgpt-state-sleeping.gif" width="84" alt="ChatGPT Sleeping"> | Inactivity — closed eyes and floating `z Z Z` rising above head | `/sleep` |
 
 ---
 
