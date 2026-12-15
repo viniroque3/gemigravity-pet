@@ -662,6 +662,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func currentPetScreen() -> NSScreen? {
+        if let s = panel.screen { return s }
+        let center = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
+        return NSScreen.screens.first(where: { $0.frame.contains(center) })
+            ?? NSScreen.screens.first(where: { $0.frame.intersects(panel.frame) })
+            ?? NSScreen.main
+    }
+
     private func setExpanded(_ expanded: Bool, focusWindow: Bool) {
         let compactW = max(compactSize, 276)
         let compactH = compactSize + 88
@@ -677,7 +685,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             frame.origin.x = midX - targetWidth / 2
             frame.origin.y = minY
 
-            if let screen = NSScreen.main?.visibleFrame {
+            if let screen = currentPetScreen()?.visibleFrame {
                 if miniMode && !expanded {
                     frame.origin.x = screen.maxX - targetWidth + 16
                 } else {
@@ -1569,12 +1577,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 stageView.dismissAllOverlays()
             }
             preMiniOrigin = panel.frame.origin
-            if let screen = NSScreen.main?.visibleFrame {
+            if let screen = currentPetScreen()?.visibleFrame {
                 var frame = panel.frame
                 frame.origin.x = screen.maxX - frame.width + 16
                 panel.setFrame(frame, display: true, animate: true)
             }
-        } else if let screen = NSScreen.main?.visibleFrame {
+        } else if let screen = currentPetScreen()?.visibleFrame {
             var frame = panel.frame
             let restoredX = preMiniOrigin?.x ?? (screen.maxX - frame.width - 24)
             frame.origin.x = max(screen.minX + 12, min(screen.maxX - frame.width - 24, restoredX))
