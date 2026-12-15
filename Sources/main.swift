@@ -918,8 +918,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             proc.waitUntilExit()
             setExpanded(false, focusWindow: false)
             if proc.terminationStatus == 0 {
-                let label = trimmedTitle.isEmpty ? "Opened Antigravity IDE" : "Opened IDE · title copied (⌘⇧A)"
-                sendStateToWeb(state: "happy", label: label)
+                if !trimmedTitle.isEmpty {
+                    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.45) { [weak self] in
+                        let script = """
+                        tell application "Antigravity IDE" to activate
+                        delay 0.15
+                        tell application "System Events"
+                            keystroke "a" using {command down, shift down}
+                            delay 0.25
+                            keystroke "v" using {command down}
+                            delay 0.30
+                            key code 36
+                        end tell
+                        """
+                        let osa = Process()
+                        osa.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                        osa.arguments = ["-e", script]
+                        osa.standardError = Pipe()
+                        var ok = false
+                        do {
+                            try osa.run()
+                            osa.waitUntilExit()
+                            ok = (osa.terminationStatus == 0)
+                        } catch {
+                            ok = false
+                        }
+                        DispatchQueue.main.async {
+                            let lbl = ok ? "Opened in IDE drawer" : "Opened IDE · press ⌘⇧A + ⌘V"
+                            self?.sendStateToWeb(state: "happy", label: lbl)
+                        }
+                    }
+                } else {
+                    sendStateToWeb(state: "happy", label: "Opened Antigravity IDE")
+                }
             } else {
                 sendStateToWeb(state: "error", label: "Antigravity IDE not found")
                 sendMacNotification(title: "GemiGravity Pet", message: "Could not open Antigravity IDE.")
