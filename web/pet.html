@@ -1966,12 +1966,9 @@
             <stop offset="60%" stop-color="#047857" stop-opacity="0.22" />
             <stop offset="100%" stop-color="#047857" stop-opacity="0" />
           </radialGradient>
-          <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
+          <!-- Lightweight no-op glow filter to avoid 60fps WebKit GPU blur tile allocations -->
+          <filter id="softGlow">
+            <feColorMatrix type="identity" />
           </filter>
         </defs>
 
@@ -2382,7 +2379,17 @@
     }
 
     function animateOrbit(now) {
-      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      if (currentState === 'sleeping') {
+        lastFrameTime = now;
+        setTimeout(() => requestAnimationFrame(animateOrbit), 400);
+        return;
+      }
+      const elapsed = now - lastFrameTime;
+      if (elapsed < 40) { // Cap at ~25 FPS to keep WebContent RAM & GPU minimal
+        requestAnimationFrame(animateOrbit);
+        return;
+      }
+      const dt = Math.min(0.08, elapsed / 1000);
       lastFrameTime = now;
 
       let speed = 1.45; // radians/sec (idle)
@@ -2390,7 +2397,6 @@
       else if (currentState === 'working' || currentState === 'swarm') speed = 4.6;
       else if (currentState === 'searching') speed = 3.8;
       else if (currentState === 'happy') speed = 4.0;
-      else if (currentState === 'sleeping') speed = 0.45;
 
       orbitAngle = (orbitAngle + dt * speed) % (Math.PI * 2);
       updateOrbitParticle(orbitAngle, 4.4, p1Back, p1Front);

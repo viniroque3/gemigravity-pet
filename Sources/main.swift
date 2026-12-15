@@ -560,6 +560,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     private var windowStartOrigin: NSPoint?
     private var didDragPet = false
     private var eyeTimer: Timer?
+    private var lastEyeDx: CGFloat = 99
+    private var lastEyeDy: CGFloat = 99
     private var watchdogTimer: Timer?
 
     private var dndEnabled = false
@@ -657,6 +659,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         contentController.add(self, name: "pet")
         let config = WKWebViewConfiguration()
         config.userContentController = contentController
+        config.websiteDataStore = .nonPersistent()
+        config.suppressesIncrementalRendering = true
 
         webView = PetWebView(frame: NSRect(origin: .zero, size: rect.size), configuration: config)
         webView.autoresizingMask = [.width, .height]
@@ -1446,14 +1450,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     private func setupEyeTracking() {
-        eyeTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in
-            guard let self = self, let win = self.panel else { return }
+        eyeTimer = Timer.scheduledTimer(withTimeInterval: 0.10, repeats: true) { [weak self] _ in
+            guard let self = self, let win = self.panel, self.currentStateName != "sleeping" else { return }
             let mouse = NSEvent.mouseLocation
             // Pet sits near bottom-center of panel
             let center = NSPoint(x: win.frame.midX, y: win.frame.minY + 80)
             let dx = max(-1.0, min(1.0, (mouse.x - center.x) / 360.0))
             let dy = max(-1.0, min(1.0, (center.y - mouse.y) / 360.0))
-            self.evalJS(String(format: "window.GemiGravity && window.GemiGravity.lookAt(%.3f, %.3f);", dx, dy))
+            guard abs(dx - self.lastEyeDx) > 0.015 || abs(dy - self.lastEyeDy) > 0.015 else { return }
+            self.lastEyeDx = dx
+            self.lastEyeDy = dy
+            self.evalJS(String(format: "window.GemiGravity && window.GemiGravity.lookAt(%.2f, %.2f);", dx, dy))
         }
     }
 
