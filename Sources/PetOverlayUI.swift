@@ -300,7 +300,7 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         attachLabel.isHidden = !hasAttach
         attachLabel.frame = NSRect(x: 12, y: uiBottom + 48, width: w - 24, height: 18)
 
-        // Topic Card (strictly clamped inside window bounds, never clips top!)
+        // Topic Card (strictly clamped inside window bounds, never overlaps header/pills!)
         let topicY = uiBottom + (hasAttach ? 70 : 50)
         let availableH = max(0, bounds.height - topicY - 10)
         let topicW = min(w - 16, 304)
@@ -309,10 +309,11 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         topicCard.viewWithTag(902)?.frame = NSRect(x: topicW - 26, y: max(0, availableH - 25), width: 18, height: 18)
 
         let pillW = (topicW - 24) / 3
+        let pillY = max(0, availableH - 52)
         for (i, key) in ["antigravity", "claude", "chatgpt"].enumerated() {
-            providerButtons[key]?.frame = NSRect(x: 8 + CGFloat(i) * (pillW + 4), y: max(0, availableH - 52), width: pillW, height: 22)
+            providerButtons[key]?.frame = NSRect(x: 8 + CGFloat(i) * (pillW + 4), y: pillY, width: pillW, height: 22)
         }
-        let scrollH = max(24, availableH - 64)
+        let scrollH = max(0, pillY - 14)
         let innerW = topicW - 16
         topicScroll.frame = NSRect(x: 8, y: 8, width: innerW, height: scrollH)
         let stackH = max(scrollH, topicStack.fittingSize.height)

@@ -686,6 +686,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 frame.origin.y = max(screen.minY + 8, min(screen.maxY - targetHeight - 8, frame.origin.y))
             }
             panel.setFrame(frame, display: true, animate: false)
+            stageView.frame = NSRect(origin: .zero, size: frame.size)
             stageView.needsLayout = true
             stageView.layoutSubtreeIfNeeded()
         }
@@ -799,7 +800,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         var args = ["-a", "Antigravity IDE"]
-        if !cwd.isEmpty && FileManager.default.fileExists(atPath: cwd) {
+        let isInternalScratch = cwd.contains("/.gemini/antigravity/brain/")
+        if !cwd.isEmpty && !isInternalScratch && FileManager.default.fileExists(atPath: cwd) {
             args.append(cwd)
         }
 
@@ -811,48 +813,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             proc.waitUntilExit()
             setExpanded(false, focusWindow: false)
             if proc.terminationStatus == 0 {
-                if !trimmedTitle.isEmpty {
-                    let trusted = AXIsProcessTrusted()
-                    if !trusted {
-                        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-                        _ = AXIsProcessTrustedWithOptions(opts)
-                        sendStateToWeb(state: "happy", label: "Allow Accessibility · or press ⌘⇧A + ⌘V")
-                        return
-                    }
-                    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                        let script = """
-                        tell application "Antigravity IDE" to activate
-                        delay 0.20
-                        tell application "System Events"
-                            keystroke "l" using {command down}
-                            delay 0.20
-                            keystroke "a" using {command down, shift down}
-                            delay 0.30
-                            keystroke "v" using {command down}
-                            delay 0.35
-                            key code 36
-                        end tell
-                        """
-                        let osa = Process()
-                        osa.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                        osa.arguments = ["-e", script]
-                        osa.standardError = Pipe()
-                        var ok = false
-                        do {
-                            try osa.run()
-                            osa.waitUntilExit()
-                            ok = (osa.terminationStatus == 0)
-                        } catch {
-                            ok = false
-                        }
-                        DispatchQueue.main.async {
-                            let lbl = ok ? "Opened in IDE drawer" : "Opened IDE · press ⌘⇧A + ⌘V"
-                            self?.sendStateToWeb(state: "happy", label: lbl)
-                        }
-                    }
-                } else {
-                    sendStateToWeb(state: "happy", label: "Opened Antigravity IDE")
-                }
+                let label = trimmedTitle.isEmpty ? "Opened Antigravity IDE" : "Opened IDE · title copied (⌘⇧A)"
+                sendStateToWeb(state: "happy", label: label)
             } else {
                 sendStateToWeb(state: "error", label: "Antigravity IDE not found")
                 sendMacNotification(title: "GemiGravity Pet", message: "Could not open Antigravity IDE.")
