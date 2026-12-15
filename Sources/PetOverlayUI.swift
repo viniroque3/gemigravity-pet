@@ -54,7 +54,7 @@ final class PetStageView: NSView, NSTextFieldDelegate {
     ]
     private let topicScroll = NSScrollView()
     private let topicDoc = FlippedDocumentView()
-    private let topicStack = NSStackView()
+    private var topicRowButtons: [NSButton] = []
 
     private let replyCard = PetStageView.makeGlassBox(radius: 14)
     private let replyScroll = NSScrollView()
@@ -183,12 +183,6 @@ final class PetStageView: NSView, NSTextFieldDelegate {
             }
         }
 
-        topicStack.orientation = .vertical
-        topicStack.alignment = .leading
-        topicStack.spacing = 4
-        topicStack.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
-
-        topicDoc.addSubview(topicStack)
         topicScroll.drawsBackground = false
         topicScroll.hasVerticalScroller = true
         topicScroll.autohidesScrollers = true
@@ -316,9 +310,12 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         let scrollH = max(0, pillY - 14)
         let innerW = topicW - 16
         topicScroll.frame = NSRect(x: 8, y: 8, width: innerW, height: scrollH)
-        let stackH = max(scrollH, topicStack.fittingSize.height)
-        topicDoc.frame = NSRect(x: 0, y: 0, width: innerW, height: stackH)
-        topicStack.frame = NSRect(x: 0, y: 0, width: innerW, height: topicStack.fittingSize.height)
+        let rowStep: CGFloat = 36
+        let contentH = max(scrollH, CGFloat(topicRowButtons.count) * rowStep + 4)
+        topicDoc.frame = NSRect(x: 0, y: 0, width: innerW, height: contentH)
+        for (i, btn) in topicRowButtons.enumerated() {
+            btn.frame = NSRect(x: 0, y: 2 + CGFloat(i) * rowStep, width: innerW, height: 32)
+        }
         topicScroll.contentView.scroll(to: .zero)
 
         // Reply Card
@@ -415,18 +412,19 @@ final class PetStageView: NSView, NSTextFieldDelegate {
     }
 
     private func rebuildTopicRows() {
-        topicStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        topicRowButtons.forEach { $0.removeFromSuperview() }
+        topicRowButtons.removeAll()
         let rowW = max(240, topicScroll.bounds.width > 10 ? topicScroll.bounds.width : 280)
 
         for (idx, t) in topics.enumerated() {
-            let row = NSButton(frame: NSRect(x: 0, y: 0, width: rowW, height: 34))
+            let row = NSButton(frame: NSRect(x: 0, y: 2 + CGFloat(idx) * 36, width: rowW, height: 32))
             row.isBordered = false
             row.wantsLayer = true
             row.layer?.cornerRadius = 9
             let isSel = selectedTopic?.id == t.id
-            row.layer?.backgroundColor = (isSel ? NSColor(hex: 0x4FACFE, alpha: 0.22) : NSColor.white.withAlphaComponent(0.06)).cgColor
+            row.layer?.backgroundColor = (isSel ? NSColor(hex: 0x4FACFE, alpha: 0.24) : NSColor.white.withAlphaComponent(0.07)).cgColor
             row.alignment = .left
-            let tag = t.provider == "claude" ? "Claude" : (t.provider == "chatgpt" ? "GPT" : "AGY")
+            let tag = t.provider == "claude" ? "CLD" : (t.provider == "chatgpt" ? "GPT" : "AGY")
             let dot = t.running ? "● " : ""
             let shortTitle = t.title.count > 26 ? String(t.title.prefix(26)) + "…" : t.title
             row.title = "  \(idx + 1). \(dot)\(shortTitle) [\(tag)] ↗"
@@ -436,13 +434,12 @@ final class PetStageView: NSView, NSTextFieldDelegate {
             row.tag = idx
             row.target = self
             row.action = #selector(topicRowClicked(_:))
-            row.translatesAutoresizingMaskIntoConstraints = false
-            row.widthAnchor.constraint(equalToConstant: rowW).isActive = true
-            row.heightAnchor.constraint(equalToConstant: 32).isActive = true
-            topicStack.addArrangedSubview(row)
+            topicDoc.addSubview(row)
+            topicRowButtons.append(row)
         }
 
-        let newBtn = NSButton(frame: NSRect(x: 0, y: 0, width: rowW, height: 32))
+        let newY = 2 + CGFloat(topics.count) * 36
+        let newBtn = NSButton(frame: NSRect(x: 0, y: newY, width: rowW, height: 32))
         newBtn.isBordered = false
         newBtn.wantsLayer = true
         newBtn.layer?.cornerRadius = 9
@@ -453,12 +450,11 @@ final class PetStageView: NSView, NSTextFieldDelegate {
         newBtn.contentTintColor = NSColor(hex: 0x93C5FD)
         newBtn.target = self
         newBtn.action = #selector(newTopicClicked)
-        newBtn.translatesAutoresizingMaskIntoConstraints = false
-        newBtn.widthAnchor.constraint(equalToConstant: rowW).isActive = true
-        newBtn.heightAnchor.constraint(equalToConstant: 30).isActive = true
-        topicStack.addArrangedSubview(newBtn)
+        topicDoc.addSubview(newBtn)
+        topicRowButtons.append(newBtn)
 
         needsLayout = true
+        layoutSubtreeIfNeeded()
     }
 
     func setCommandBarOpen(_ open: Bool) {
