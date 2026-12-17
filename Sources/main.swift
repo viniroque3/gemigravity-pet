@@ -807,9 +807,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pb.setString(trimmedTitle, forType: .string)
         }
 
-        var args = ["-a", "Antigravity IDE"]
+        let desktopAppPaths = [
+            "/Applications/Antigravity.app",
+            "\(homeDir)/Applications/Antigravity.app"
+        ]
+        let useDesktopApp = desktopAppPaths.contains { FileManager.default.fileExists(atPath: $0) }
+        let targetAppName = useDesktopApp ? "Antigravity" : "Antigravity IDE"
+
+        var args = ["-a", targetAppName]
         let isInternalScratch = cwd.contains("/.gemini/antigravity/brain/")
-        if !cwd.isEmpty && !isInternalScratch && FileManager.default.fileExists(atPath: cwd) {
+        if !useDesktopApp && !cwd.isEmpty && !isInternalScratch && FileManager.default.fileExists(atPath: cwd) {
             args.append(cwd)
         }
 
@@ -821,16 +828,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             proc.waitUntilExit()
             setExpanded(false, focusWindow: false)
             if proc.terminationStatus == 0 {
-                let label = trimmedTitle.isEmpty ? "Opened Antigravity IDE" : "Opened IDE · title copied (⌘⇧A)"
+                let label = trimmedTitle.isEmpty ? "Opened \(targetAppName)" : "Opened \(targetAppName) · title copied"
                 sendStateToWeb(state: "happy", label: label)
             } else {
-                sendStateToWeb(state: "error", label: "Antigravity IDE not found")
-                sendMacNotification(title: "GemiGravity Pet", message: "Could not open Antigravity IDE.")
+                sendStateToWeb(state: "error", label: "\(targetAppName) not found")
+                sendMacNotification(title: "GemiGravity Pet", message: "Could not open \(targetAppName).")
             }
         } catch {
             setExpanded(false, focusWindow: false)
-            sendStateToWeb(state: "error", label: "Failed to open IDE")
-            sendMacNotification(title: "GemiGravity Pet", message: "Could not launch Antigravity IDE.")
+            sendStateToWeb(state: "error", label: "Failed to open \(targetAppName)")
+            sendMacNotification(title: "GemiGravity Pet", message: "Could not launch \(targetAppName).")
         }
     }
 
